@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Coord, GameState, Player } from '../engine/types';
 import { allCoords, COLS, ROWS, terrainAt } from '../engine/map';
 import { hexCorners, key, sameCoord, toPixel } from '../engine/hex';
-import { BEACON_RANGE, SECTOR_WIDTH_DEG, isLit, nextBeacon, sectorCenterDeg } from '../engine/beacon';
+import { BEACON_RANGE, SECTOR_WIDTH_DEG, exposedToEnemy, isJammed, isLit, litBy, sectorCenterDeg } from '../engine/beacon';
 import { visibleType } from '../engine/view';
 import { UNIT_DEFS } from '../engine/units';
 import { RadioMarker, type RadioVariant } from './RadioMarker';
@@ -28,6 +28,8 @@ interface Props {
   onCellClick: (c: Coord) => void;
   tokenVariant?: TokenVariant;
   radioVariant?: RadioVariant;
+  /** Ultimo movimento dell'avversario, mostrato con una freccia che svanisce. */
+  lastMove?: { from: Coord; to: Coord; id: number } | null;
 }
 
 /** Cono di luce del faro di una base, con il proiettore; ruota con una transizione. */
@@ -37,18 +39,28 @@ function BeaconLight({ owner, game }: { owner: Player; game: GameState }) {
   const half = (SECTOR_WIDTH_DEG / 2) * (Math.PI / 180);
   const wedge = `M0 0 L${r * Math.cos(-half)} ${r * Math.sin(-half)} A${r} ${r} 0 0 1 ${r * Math.cos(half)} ${r * Math.sin(half)} Z`;
   const angle = sectorCenterDeg(owner, game.beacons[owner].sector);
-  const nextAngle = sectorCenterDeg(owner, nextBeacon(game.beacons[owner]).sector);
+  const jammed = isJammed(game, owner);
+  // Il cono è ritagliato sulle caselle davvero illuminate: in verticale la portata è più corta che in diagonale.
+  const clipId = `beam-clip-${owner}`;
+  const litCells = allCoords().filter((c) => litBy(game, c, owner));
   return (
-    <g transform={`translate(${x},${y})`} className="beacon">
-      <g style={{ transform: `rotate(${nextAngle}deg)` }} className="beacon-next">
-        <path d={wedge} />
-      </g>
-      <g style={{ transform: `rotate(${angle}deg)` }} className="beacon-rot">
-        <path d={wedge} fill="url(#beam)" className="beam" />
-        <g transform={`translate(${SIZE * 1.12},0)`}>
-          <rect x="-7" y="-9" width="12" height="18" rx="2.5" fill="#565a52" stroke="#1d1b17" strokeWidth="1.5" />
-          <rect x="4" y="-7.5" width="3.5" height="15" rx="1.5" fill="#f4ecc8" stroke="#8d866a" strokeWidth="1" />
+    <g transform={`translate(${x},${y})`} className={`beacon ${jammed ? 'jammed' : ''}`}>
+      <clipPath id={clipId}>
+        {litCells.map((c) => {
+          const p = toPixel(c, SIZE);
+          return <polygon key={key(c)} points={hexCorners(p.x - x, p.y - y, SIZE)} />;
+        })}
+      </clipPath>
+      {!jammed && (
+        <g clipPath={`url(#${clipId})`}>
+          <g style={{ transform: `rotate(${angle}deg)` }} className="beacon-rot">
+            <path d={wedge} fill="url(#beam)" className="beam" />
+          </g>
         </g>
+      )}
+      {/* Proiettore stilizzato: una piccola lente sul bordo del bersaglio. */}
+      <g style={{ transform: `rotate(${angle}deg)` }} className="beacon-rot">
+        <path d={`M${SIZE * 0.93} -6 A6 6 0 0 1 ${SIZE * 0.93} 6 Z`} className="lamp" />
       </g>
     </g>
   );
@@ -80,7 +92,7 @@ function UnitCard({ x, y, owner, type }: { x: number; y: number; owner: Player; 
   );
 }
 
-export function Board({ game, viewer, showAll, selectedId, moves, attacks, shots, onCellClick, tokenVariant = 'v3', radioVariant = 'p2' }: Props) {
+export function Board({ game, viewer, showAll, selectedId, moves, attacks, shots, onCellClick, tokenVariant = 'v3', radioVariant = 'p2', lastMove = null }: Props) {
   const has = (list: Coord[], c: Coord) => list.some((x) => sameCoord(x, c));
   const coords = allCoords();
   const vb = `${-W / 2 - MARGIN} ${-SIZE - MARGIN_TOP} ${BOARD_W + MARGIN * 2} ${BOARD_H + MARGIN_TOP + MARGIN}`;
@@ -115,6 +127,9 @@ export function Board({ game, viewer, showAll, selectedId, moves, attacks, shots
           <stop offset="1" stopColor="rgba(255,248,220,0)" />
         </radialGradient>
         <TokenDefs />
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 Z" fill="#8e3b24" />
+        </marker>
       </defs>
 
       {/* Cornice e coordinate */}
@@ -160,6 +175,18 @@ export function Board({ game, viewer, showAll, selectedId, moves, attacks, shots
         return <polygon key={key(c)} points={hexCorners(x, y, SIZE * 0.9)} className={`hl ${cls}`} />;
       })}
 
+      {/* Freccia dell'ultimo movimento avversario */}
+      {lastMove && (() => {
+        const a = toPixel(lastMove.from, SIZE);
+        const b = toPixel(lastMove.to, SIZE);
+        return (
+          <g key={lastMove.id} className="last-move">
+            <circle cx={a.x} cy={a.y} r={SIZE * 0.3} />
+            <line x1={a.x} y1={a.y} x2={b.x - (b.x - a.x) * Math.min(0.9, (SIZE * 0.8) / Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)))} y2={b.y - (b.y - a.y) * Math.min(0.9, (SIZE * 0.8) / Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)))} markerEnd="url(#arrow)" />
+          </g>
+        );
+      })()}
+
       {/* Unità */}
       {game.units.map((u) => {
         const { x, y } = toPixel(u.pos, SIZE);
@@ -173,6 +200,7 @@ export function Board({ game, viewer, showAll, selectedId, moves, attacks, shots
             type={showAll ? u.type : visibleType(game, u, viewer)}
             selected={u.id === selectedId}
             acted={u.acted && u.owner === game.current}
+            exposed={u.owner === viewer && game.phase === 'play' && exposedToEnemy(game, u)}
             variant={tokenVariant}
           />
         );

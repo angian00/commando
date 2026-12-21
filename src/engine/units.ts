@@ -18,7 +18,7 @@ export const UNIT_DEFS: Record<UnitType, UnitDef> = {
   trooper: { name: 'Esotruppa', glyph: '▲', strength: 4, move: 2, count: 2, canAttack: true, ability: 'Fanteria d’assalto in esoscheletro: veloce e robusta.' },
   railgun: { name: 'Railgun', glyph: '⌖', strength: 2, move: 1, count: 1, canAttack: true, ability: 'Tiro a distanza 2–3 in linea retta (forza 5).' },
   drone: { name: 'Drone', glyph: '◈', strength: 1, move: 3, count: 2, canAttack: true, ability: 'Scansione: rivela i nemici adiacenti.' },
-  hacker: { name: 'Hacker', glyph: '⌁', strength: 2, move: 2, count: 1, canAttack: true, ability: 'Disinnesca le Mine. Conquista la Radio all’istante.' },
+  hacker: { name: 'Hacker', glyph: '⌁', strength: 2, move: 2, count: 1, canAttack: true, ability: 'Disinnesca le Mine. Disturbo: a 2 caselle o meno dalla Radio nemica ne spegne il faro.' },
   mine: { name: 'Mina', glyph: '✕', strength: null, move: 0, count: 2, canAttack: false, ability: "Distrugge chi la attacca, tranne l'Hacker." },
   hologram: { name: 'Ologramma', glyph: '◌', strength: 0, move: 2, count: 2, canAttack: false, ability: 'Esca: se attaccato svanisce.' },
 };

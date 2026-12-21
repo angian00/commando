@@ -1,6 +1,7 @@
 import type { GameState, Unit } from '../engine/types';
 import { UNIT_DEFS, COMMAND_POINTS } from '../engine/units';
 import { MiniToken } from './Rules';
+import { exposedToEnemy } from '../engine/beacon';
 
 interface Props {
   game: GameState;
@@ -25,6 +26,13 @@ export function SidePanel({ game, selected, myTurn, onEndTurn, onScan, onNewGame
           <span className={`turn ${game.current} ${myTurn ? '' : 'waiting'}`}>
             {game.phase === 'over' ? 'Fine partita' : myTurn ? 'Blu · tocca a te' : 'Rosso · in azione'}
           </span>
+        </div>
+        <div className="hud-row" title="Tue unità che il nemico vede in questo momento (rivelate o nella luce del suo faro)">
+          <span>SCOPERTE AL NEMICO</span>
+          <strong className="exposed-count">
+            {game.units.filter((u) => u.owner === 'blue' && exposedToEnemy(game, u)).length}
+            <small> / {game.units.filter((u) => u.owner === 'blue').length}</small>
+          </strong>
         </div>
         <div className="hud-row">
           <span>PUNTI COMANDO</span>

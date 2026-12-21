@@ -6,7 +6,7 @@ import { RAILGUN_SHOT_STRENGTH, UNIT_DEFS } from '../engine/units';
 import { getLegalActions, getUnit, resolveCombat, unitAt } from '../engine/rules';
 import { visibleType } from '../engine/view';
 import { distance, neighbors, sameCoord } from '../engine/hex';
-import { isLit } from '../engine/beacon';
+import { isJammed, litBy } from '../engine/beacon';
 
 const ALL_TYPES = Object.keys(UNIT_DEFS) as UnitType[];
 
@@ -135,8 +135,11 @@ export class AiBrain {
 
     v -= this.threat(s, u, c);
 
-    // Farsi illuminare al prossimo turno rivela l'unità: costa di più per quelle preziose.
-    if (isLit(s, c, true) && !u.revealed) v -= u.type === 'commander' ? 15 : u.type === 'hologram' ? 0.3 : 1;
+    // Farsi illuminare dal faro nemico al prossimo turno rivela l'unità: costa di più per quelle preziose.
+    if (litBy(s, c, this.enemy, true) && !u.revealed) v -= u.type === 'commander' ? 15 : u.type === 'hologram' ? 0.3 : 1;
+
+    // L'Hacker vicino alla Radio nemica ne spegne il faro: vale come appoggio agli altri.
+    if (u.type === 'hacker' && distance(c, enemyRadio) <= 2 && !isJammed(s, this.enemy)) v += 3;
     return v;
   }
 
@@ -177,7 +180,6 @@ export class AiBrain {
     }
 
     if (sameCoord(a.to, s.radios[this.enemy])) {
-      if (u.type === 'hacker') return WIN;
       // Uplink: vale tanto quanto è probabile sopravvivere un turno.
       const survive = 1 - this.threat(s, u, a.to) / this.ownValue(u);
       return 60 * survive;

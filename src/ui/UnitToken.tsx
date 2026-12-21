@@ -25,6 +25,8 @@ interface Props {
   type: UnitType | null; // null = coperta
   selected: boolean;
   acted: boolean;
+  /** Unità del giocatore visibile al nemico in questo momento. */
+  exposed?: boolean;
   variant?: TokenVariant;
 }
 
@@ -56,7 +58,7 @@ function Badge({ x, y, r, fill, text, color }: { x: number; y: number; r: number
 }
 
 /** Segnalino stilizzato: forma semplice, colori pieni, icona leggibile, nessun bagliore. */
-export function UnitToken({ x, y, size, owner, type, selected, acted, variant = 'v3' }: Props) {
+export function UnitToken({ x, y, size, owner, type, selected, acted, exposed = false, variant = 'v3' }: Props) {
   const R = size * 0.78;
   const f = FACTION[owner];
   const covered = !type;
@@ -140,6 +142,13 @@ export function UnitToken({ x, y, size, owner, type, selected, acted, variant = 
         <polygon points={hex(R, 2, 3)} fill="rgba(0,0,0,0.5)" filter="url(#token-shadow)" />
       )}
       {body}
+      {exposed && (
+        <g className="token-exposed" transform={`translate(${-R * 0.66},${-R * 0.56})`}>
+          <circle r={R * 0.27} fill="#8e3b24" stroke={INK} strokeWidth="1" />
+          <path d={`M${-R * 0.17} 0 Q0 ${-R * 0.15} ${R * 0.17} 0 Q0 ${R * 0.15} ${-R * 0.17} 0 Z`} fill={CREAM} />
+          <circle r={R * 0.065} fill={INK} />
+        </g>
+      )}
       {selected && <polygon points={hex(R * 1.14)} className="token-select" />}
     </g>
   );

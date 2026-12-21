@@ -1,6 +1,8 @@
 // Fari delle basi: ogni Radio illumina un settore di 60° fino a BEACON_RANGE caselle.
 // A ogni turno il settore ruota (sinistra → centro → destra → centro → …).
-import type { Beacon, Coord, GameState, Player } from './types';
+// La luce rivela solo le unità avversarie; un Hacker nemico vicino alla Radio spegne il faro.
+import type { Beacon, Coord, GameState, Player, Unit } from './types';
+import { opponent } from './types';
 import { distance, toPixel } from './hex';
 
 export const BEACON_RANGE = 4;
@@ -30,10 +32,32 @@ export function nextBeacon(b: Beacon): Beacon {
   return { sector: sector as Beacon['sector'], dir: b.dir };
 }
 
-/** Casella illuminata da almeno uno dei due fari (ora, o al prossimo turno con `next`). */
+/** Distanza entro cui l'Hacker nemico disturba un faro (misurata dalla Radio). */
+export const JAM_RANGE = 2;
+
+/** Il faro di `owner` è spento perché un Hacker nemico è vicino alla sua Radio? */
+export function isJammed(s: GameState, owner: Player): boolean {
+  return s.units.some((u) => u.owner !== owner && u.type === 'hacker' && distance(u.pos, s.radios[owner]) <= JAM_RANGE);
+}
+
+/** La casella è nella luce del faro di `owner` (ora, o al prossimo turno con `next`)? */
+export function litBy(s: GameState, c: Coord, owner: Player, next = false): boolean {
+  if (isJammed(s, owner)) return false;
+  const b = next ? nextBeacon(s.beacons[owner]) : s.beacons[owner];
+  return inBeam(s.radios[owner], owner, b.sector, c);
+}
+
+/** Casella illuminata da almeno uno dei due fari: serve alla grafica. */
 export function isLit(s: GameState, c: Coord, next = false): boolean {
-  return (['blue', 'red'] as Player[]).some((p) => {
-    const b = next ? nextBeacon(s.beacons[p]) : s.beacons[p];
-    return inBeam(s.radios[p], p, b.sector, c);
-  });
+  return litBy(s, c, 'blue', next) || litBy(s, c, 'red', next);
+}
+
+/** Un faro rivela solo le unità avversarie: le proprie restano coperte. */
+export function revealedByBeacon(s: GameState, u: Unit): boolean {
+  return litBy(s, u.pos, opponent(u.owner));
+}
+
+/** L'unità è visibile all'avversario in questo momento (rivelata per sempre, o nella luce)? */
+export function exposedToEnemy(s: GameState, u: Unit): boolean {
+  return u.revealed || revealedByBeacon(s, u);
 }

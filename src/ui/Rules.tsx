@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import type { Player, UnitType } from '../engine/types';
 import { COMMAND_POINTS, FIRST_TURN_POINTS, RAILGUN_SHOT_STRENGTH, UNIT_DEFS } from '../engine/units';
 import { COLS, ROWS } from '../engine/map';
-import { BEACON_RANGE } from '../engine/beacon';
+import { BEACON_RANGE, JAM_RANGE } from '../engine/beacon';
 import { TokenDefs, UnitToken } from './UnitToken';
 import { RadioMarker } from './RadioMarker';
 
@@ -21,6 +21,15 @@ export function MiniRadio({ owner = 'red', size = 44 }: { owner?: Player; size?:
     <svg className="mini-token" viewBox="-40 -40 80 80" width={size} height={size}>
       <defs><TokenDefs /></defs>
       <RadioMarker owner={owner} size={40} />
+    </svg>
+  );
+}
+
+function ExposedSample() {
+  return (
+    <svg className="mini-token" viewBox="-40 -40 80 80" width={44} height={44}>
+      <defs><TokenDefs /></defs>
+      <UnitToken x={0} y={0} size={40} owner="blue" type="trooper" selected={false} acted={false} exposed />
     </svg>
   );
 }
@@ -56,7 +65,7 @@ export function RulesModal({ onClose }: { onClose: () => void }) {
             <MiniRadio owner="red" />
             <p>
               <b>Uplink</b>: porta una tua unità sulla Radio nemica e tienila lì fino all'inizio del tuo turno
-              successivo. L'<b>Hacker</b> la conquista subito, appena ci entra.
+              successivo.
             </p>
           </div>
           <p className="note">Perdi anche se nel tuo turno non hai più nessuna azione possibile.</p>
@@ -80,9 +89,11 @@ export function RulesModal({ onClose }: { onClose: () => void }) {
           <div className="rules-row">
             <MiniToken type={null} owner="red" />
             <MiniToken type="titan" owner="red" />
+            <ExposedSample />
             <p>
               Le unità nemiche sono <b>coperte</b>. Diventano visibili per sempre quando combattono, sparano o vengono
-              scansionate, e per il tempo in cui restano nella luce di un faro.
+              scansionate, e per il tempo in cui restano nella luce di un faro. Le tue unità che il nemico vede in quel
+              momento hanno l'<b>occhio</b> rosso.
             </p>
           </div>
         </section>
@@ -100,9 +111,10 @@ export function RulesModal({ onClose }: { onClose: () => void }) {
         <section>
           <h2>5 · I fari delle basi</h2>
           <p>
-            Ogni Radio ha un faro che illumina un cono di 60° fino a <b>{BEACON_RANGE} caselle</b>. Chi sta nella luce è
-            visibile a entrambi i giocatori, anche le tue unità. A ogni turno i fari ruotano da soli: sinistra, centro,
-            destra, centro… Il profilo tratteggiato mostra dove punteranno al turno successivo.
+            Ogni Radio ha un faro che illumina un cono di 60° fino a <b>{BEACON_RANGE} caselle</b> e rivela le unità
+            <b> nemiche</b> che ci finiscono dentro, finché restano nella luce. A ogni turno i fari ruotano da soli:
+            sinistra, centro, destra, centro… Le caselle tratteggiate mostrano dove punteranno al turno successivo. Un{' '}
+            <b>Hacker</b> nemico a {JAM_RANGE} caselle o meno dalla Radio spegne il faro.
           </p>
         </section>
 

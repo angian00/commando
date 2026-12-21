@@ -12,7 +12,7 @@ import { TOKEN_VARIANTS, type TokenVariant } from './ui/UnitToken';
 import { RADIO_VARIANTS, type RadioVariant } from './ui/RadioMarker';
 
 const HUMAN = 'blue';
-const AI_DELAY_MS = 600;
+const AI_DELAY_MS = 1300; // pausa tra le azioni dell'AI, per seguirle a occhio
 const AUTO_END_DELAY_MS = 900; // pausa per vedere l'esito dell'ultima azione
 
 // Varianti grafiche scelte da URL (?tokens=v2&radio=p3), utili per confrontare i provini.
@@ -27,6 +27,7 @@ export default function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false); // debug: mostra le unità nemiche
   const [showRules, setShowRules] = useState(false);
+  const [lastMove, setLastMove] = useState<{ from: Coord; to: Coord; id: number } | null>(null);
   const rules = showRules && <RulesModal onClose={() => setShowRules(false)} />;
 
   const dispatch = (a: Action) => {
@@ -50,6 +51,7 @@ export default function App() {
 
   const newGame = () => {
     brain.current = new AiBrain('red');
+    setLastMove(null);
     setGame(createGame());
     setSelectedId(null);
   };
@@ -58,7 +60,12 @@ export default function App() {
   useEffect(() => {
     if (!game || game.phase !== 'play' || game.current === HUMAN) return;
     const t = setTimeout(() => {
-      dispatch(game.commandPoints > 0 ? brain.current.choose(game) : { kind: 'endTurn' });
+      const action = game.commandPoints > 0 ? brain.current.choose(game) : ({ kind: 'endTurn' } as const);
+      if (action.kind === 'move') {
+        const from = game.units.find((u) => u.id === action.unitId)!.pos;
+        setLastMove({ from, to: action.to, id: Date.now() });
+      }
+      dispatch(action);
     }, AI_DELAY_MS);
     return () => clearTimeout(t);
   }, [game]);
@@ -122,6 +129,7 @@ export default function App() {
           onCellClick={onCellClick}
           tokenVariant={TOKEN_VARIANT}
           radioVariant={RADIO_VARIANT}
+          lastMove={lastMove}
         />
         <SidePanel
           game={game}

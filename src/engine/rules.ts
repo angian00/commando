@@ -146,12 +146,6 @@ export function applyAction(prev: GameState, action: Action): GameState {
       if (moves.some((c) => sameCoord(c, action.to))) {
         u.pos = action.to;
         log(s, `Un'unità si sposta in ${coordLabel(action.to)}.`);
-        if (u.type === 'hacker' && sameCoord(u.pos, s.radios[opponent(u.owner)])) {
-          u.revealed = true;
-          s.phase = 'over';
-          s.winner = u.owner;
-          s.winReason = "L'Hacker ha conquistato la Radio nemica.";
-        }
       } else if (attacks.some((c) => sameCoord(c, action.to))) {
         const def = unitAt(s, action.to)!;
         const r = resolveCombat(u, def);

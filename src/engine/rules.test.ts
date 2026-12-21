@@ -5,7 +5,8 @@ import { AiBrain, randomAction } from '../ai/brain';
 import { mulberry32 } from './rng';
 import type { Unit } from './types';
 import { distance, neighbors } from './hex';
-import { BEACON_RANGE, inBeam, nextBeacon } from './beacon';
+import { BEACON_RANGE, inBeam, isJammed, nextBeacon, revealedByBeacon } from './beacon';
+import { visibleType } from './view';
 
 const unit = (type: Unit['type'], owner: Unit['owner'] = 'blue'): Unit => ({
   id: type, owner, type, pos: { col: 0, row: 0 }, revealed: false, acted: false,
@@ -36,6 +37,40 @@ describe('fari', () => {
     const seq = [{ sector: -1, dir: 1 } as const];
     for (let i = 0; i < 4; i++) seq.push(nextBeacon(seq[seq.length - 1]) as never);
     expect(seq.map((b) => b.sector)).toEqual([-1, 0, 1, 0, -1]);
+  });
+});
+
+describe('luce e disturbo', () => {
+  // Stato minimo: faro rosso puntato dritto verso il campo blu.
+  const base = () => {
+    const s = createGame(3);
+    s.beacons = { blue: { sector: 0, dir: 1 }, red: { sector: 0, dir: 1 } };
+    const r = s.radios.red;
+    const lit = { col: r.col, row: r.row + 2 };
+    s.units = s.units.filter((u) => u.pos.row >= 7 || u.owner === 'red');
+    s.units = s.units.filter((u) => !(u.pos.col === lit.col && u.pos.row === lit.row));
+    return { s, lit };
+  };
+  it('il faro rivela le unità nemiche ma non le proprie', () => {
+    const { s, lit } = base();
+    const blue = s.units.find((u) => u.owner === 'blue' && u.type === 'trooper')!;
+    blue.pos = lit;
+    expect(revealedByBeacon(s, blue)).toBe(true);
+    expect(visibleType(s, blue, 'red')).toBe('trooper');
+    const red = s.units.find((u) => u.owner === 'red' && u.type === 'trooper')!;
+    blue.pos = { col: 0, row: 9 };
+    red.pos = lit;
+    expect(revealedByBeacon(s, red)).toBe(false);
+  });
+  it("l'Hacker vicino alla Radio nemica spegne il faro", () => {
+    const { s, lit } = base();
+    const hacker = s.units.find((u) => u.owner === 'blue' && u.type === 'hacker')!;
+    const trooper = s.units.find((u) => u.owner === 'blue' && u.type === 'trooper')!;
+    trooper.pos = lit;
+    expect(isJammed(s, 'red')).toBe(false);
+    hacker.pos = { col: s.radios.red.col + 1, row: s.radios.red.row + 1 };
+    expect(isJammed(s, 'red')).toBe(true);
+    expect(revealedByBeacon(s, trooper)).toBe(false);
   });
 });
 

@@ -13,7 +13,6 @@ Vinci in uno di questi due modi:
 1. **Eliminazione:** distruggi il **Comandante** nemico.
 2. **Uplink:** conquisti la **Radio** nemica.
    - Una tua unità entra nella Radio nemica e **ci resta fino all'inizio del tuo turno successivo**, quindi sopravvive a un intero turno dell'avversario.
-   - L'**Hacker** conquista la Radio **subito**, appena ci entra.
 
 Perdi anche se, nel tuo turno, non hai più nessuna azione possibile.
 
@@ -35,7 +34,7 @@ All'inizio della partita tutte le unità sono **coperte**: l'avversario vede la 
 | ▲ **Esotruppa** | 2 | 4 | 2 | — |
 | ⌖ **Railgun** | 1 | 2 | 1 | **Tiro** a distanza 2–3 in linea retta, con forza 5. Quando spara si rivela. |
 | ◈ **Drone** | 2 | 1 | 3 | **Scansione**: rivela tutti i nemici adiacenti. |
-| ⌁ **Hacker** | 1 | 2 | 2 | Disinnesca le Mine. Conquista la Radio all'istante. |
+| ⌁ **Hacker** | 1 | 2 | 2 | Disinnesca le Mine. **Disturbo**: a 2 caselle o meno dalla Radio nemica ne spegne il faro. |
 | ✕ **Mina** | 2 | — | 0 | Distrugge chi la attacca, tranne l'Hacker. |
 | ◌ **Ologramma** | 2 | 0 | 2 | È un'esca: se viene attaccato svanisce. Non può attaccare. |
 
@@ -65,9 +64,11 @@ Un'unità rivelata resta rivelata fino alla fine della partita.
 
 Ogni Radio ha un **faro** che illumina un **cono di 60°** fino a **4 caselle** di distanza.
 
-- Tutte le unità nella luce sono **visibili** a entrambi i giocatori, comprese le tue vicino alla tua base, ma solo finché restano illuminate.
+- La luce rivela solo le unità **nemiche** che ci finiscono dentro, e solo finché restano illuminate.
+- Un **Hacker** nemico a 2 caselle o meno dalla Radio spegne il faro.
+- Le tue unità che il nemico vede in un dato momento sono segnate da un **occhio** rosso.
 - A ogni turno, tuo e dell'avversario, i fari **ruotano** da soli di un settore: sinistra, centro, destra, centro, sinistra…
-- Un profilo tratteggiato mostra dove punterà ogni faro al turno successivo, così puoi scegliere il momento giusto per avvicinarti alla Radio nemica.
+- Le caselle tratteggiate mostrano dove punterà ogni faro al turno successivo, così puoi scegliere il momento giusto per avvicinarti alla Radio nemica.
 
 ## 7. Prima della partita
 
@@ -78,6 +79,6 @@ Lo schieramento viene generato in automatico. Lo schieramento manuale è previst
 ### Consigli rapidi
 
 - Muovere un'unità per tante caselle rivela molto: le Mine non si muovono mai e solo i Droni fanno 3 passi.
-- Proteggi la Radio: un Hacker nemico che ci arriva vicino è una minaccia mortale.
+- Proteggi la Radio: un Hacker nemico che ci arriva vicino spegne il tuo faro e apre la strada ai suoi compagni.
 - Un Ologramma che avanza con decisione sembra un Titano. Approfittane.
-- Tieni d'occhio i fari: non far passare il Comandante nella luce, e attacca la Radio quando il faro guarda altrove.
+- Tieni d'occhio i fari: non far passare il Comandante nella luce del faro nemico, e attacca la Radio quando guarda altrove.
