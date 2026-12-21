@@ -23,7 +23,7 @@ export interface Unit {
   owner: Player;
   type: UnitType;
   pos: Coord;
-  /** Rivelata in modo permanente (combattimento, tiro, scansione); la luce dei fari rivela solo finché dura. */
+  /** Rivelata in modo permanente (combattimento, tiro, sensori del Drone); la luce dei fari rivela solo finché dura. */
   revealed: boolean;
   /** Ha già agito in questo turno. */
   acted: boolean;
@@ -62,7 +62,6 @@ export interface GameState {
 export type Action =
   | { kind: 'move'; unitId: string; to: Coord }
   | { kind: 'shoot'; unitId: string; target: Coord }
-  | { kind: 'scan'; unitId: string }
   | { kind: 'endTurn' };
 
 export const opponent = (p: Player): Player => (p === 'blue' ? 'red' : 'blue');

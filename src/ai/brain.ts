@@ -33,7 +33,21 @@ export type Distribution = Map<UnitType, number>;
 export class AiBrain {
   private tracks = new Map<string, Track>();
 
-  constructor(readonly me: Player, private rnd: () => number = Math.random) {}
+  constructor(
+    readonly me: Player,
+    private rnd: () => number = Math.random,
+    /** `defense: false` riproduce l'AI precedente: serve solo per i confronti nei test. */
+    private opts: { defense?: boolean } = {},
+  ) {}
+
+  private get defense(): boolean {
+    return this.opts.defense ?? true;
+  }
+
+  /** Probabilità che un'unità nemica possa muoversi (cioè che non sia una Mina). */
+  private mobile(s: GameState, id: string): number {
+    return 1 - (this.distribution(s, id).get('mine') ?? 0);
+  }
 
   private get enemy(): Player {
     return opponent(this.me);
@@ -133,7 +147,37 @@ export class AiBrain {
     const intruders = s.units.filter((e) => e.owner === this.enemy && distance(e.pos, myRadio) <= 3).length;
     if (intruders > 0 && (u.type === 'titan' || u.type === 'trooper')) v -= 0.9 * intruders * distance(c, myRadio);
 
+    // Difesa attiva: le unità combattenti vanno incontro ai nemici che minacciano la mia Radio.
+    if (this.defense && u.type !== 'commander' && u.type !== 'hologram' && UNIT_DEFS[u.type].canAttack) {
+      const power = (UNIT_DEFS[u.type].strength ?? 0) / 6;
+      for (const e of s.units) {
+        if (e.owner !== this.enemy) continue;
+        const dr = distance(e.pos, myRadio);
+        if (dr > 4) continue;
+        const urgency = ((5 - dr) / 4) * this.mobile(s, e.id);
+        v -= 1.6 * power * urgency * Math.max(0, distance(c, e.pos) - 1);
+      }
+    }
+
     v -= this.threat(s, u, c);
+
+    // Sbarramento: con nemici in avvicinamento, occupare le caselle attorno alla mia Radio
+    // obbliga chi vuole l'uplink a combattere prima di arrivarci.
+    if (this.defense && u.type !== 'commander' && distance(c, myRadio) === 1) {
+      const pressure = s.units
+        .filter((e) => e.owner === this.enemy && distance(e.pos, myRadio) <= 5)
+        .reduce((sum, e) => sum + this.mobile(s, e.id) * ((6 - distance(e.pos, myRadio)) / 5), 0);
+      v += 2.2 * Math.min(pressure, 3);
+    }
+
+    // Il Drone rivela i nemici adiacenti: vale la pena portarlo vicino a quelli ancora sconosciuti.
+    if (u.type === 'drone') {
+      const unknown = neighbors(c).filter((n) => {
+        const e = unitAt(s, n);
+        return e && e.owner === this.enemy && !this.tracks.get(e.id)?.known;
+      }).length;
+      v += 1.5 * unknown;
+    }
 
     // Farsi illuminare dal faro nemico al prossimo turno rivela l'unità: costa di più per quelle preziose.
     if (litBy(s, c, this.enemy, true) && !u.revealed) v -= u.type === 'commander' ? 15 : u.type === 'hologram' ? 0.3 : 1;
@@ -144,15 +188,6 @@ export class AiBrain {
   }
 
   private score(s: GameState, a: Action): number {
-    if (a.kind === 'scan') {
-      const u = getUnit(s, a.unitId);
-      const unknown = neighbors(u.pos).filter((c) => {
-        const e = unitAt(s, c);
-        return e && e.owner === this.enemy && !this.tracks.get(e.id)?.known;
-      }).length;
-      return unknown * 1.5;
-    }
-
     if (a.kind === 'shoot') {
       const target = unitAt(s, a.target)!;
       let ev = 1; // anche solo rivelare il bersaglio è utile
@@ -176,6 +211,8 @@ export class AiBrain {
         if (r.attackerDies) ev -= p * this.ownValue(u);
       }
       if (sameCoord(a.to, s.radios[this.me])) ev += 200; // scaccia chi sta facendo l'uplink
+      // Colpisce chi è sulla soglia della mia Radio prima che possa entrarci.
+      else if (this.defense && distance(a.to, s.radios[this.me]) === 1) ev += 12 * this.mobile(s, target.id);
       return ev + 0.5;
     }
 

@@ -17,7 +17,7 @@ export const UNIT_DEFS: Record<UnitType, UnitDef> = {
   titan: { name: 'Titano', glyph: '⬢', strength: 6, move: 1, count: 1, canAttack: true, ability: "È l'unità più forte." },
   trooper: { name: 'Esotruppa', glyph: '▲', strength: 4, move: 2, count: 2, canAttack: true, ability: 'Fanteria d’assalto in esoscheletro: veloce e robusta.' },
   railgun: { name: 'Railgun', glyph: '⌖', strength: 2, move: 1, count: 1, canAttack: true, ability: 'Tiro a distanza 2–3 in linea retta (forza 5).' },
-  drone: { name: 'Drone', glyph: '◈', strength: 1, move: 3, count: 2, canAttack: true, ability: 'Scansione: rivela i nemici adiacenti.' },
+  drone: { name: 'Drone', glyph: '◈', strength: 1, move: 3, count: 2, canAttack: true, ability: 'Sensori: rivela automaticamente i nemici nelle caselle adiacenti.' },
   hacker: { name: 'Hacker', glyph: '⌁', strength: 2, move: 2, count: 1, canAttack: true, ability: 'Disinnesca le Mine. Disturbo: a 2 caselle o meno dalla Radio nemica ne spegne il faro.' },
   mine: { name: 'Mina', glyph: '✕', strength: null, move: 0, count: 2, canAttack: false, ability: "Distrugge chi la attacca, tranne l'Hacker." },
   hologram: { name: 'Ologramma', glyph: '◌', strength: 0, move: 2, count: 2, canAttack: false, ability: 'Esca: se attaccato svanisce.' },
@@ -25,5 +25,5 @@ export const UNIT_DEFS: Record<UnitType, UnitDef> = {
 
 export const RAILGUN_SHOT_STRENGTH = 5;
 export const COMMAND_POINTS = 3;
-export const FIRST_TURN_POINTS = 2;
+export const FIRST_TURN_POINTS = 1; // compensa il vantaggio di muovere per primi
 export const MAX_ROUNDS = 40;

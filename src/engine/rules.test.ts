@@ -74,6 +74,21 @@ describe('luce e disturbo', () => {
   });
 });
 
+describe('sensori del Drone', () => {
+  it('rivelano un nemico che finisce accanto al Drone', () => {
+    let s = createGame(5);
+    const drone = s.units.find((u) => u.owner === 'blue' && u.type === 'drone')!;
+    const enemy = s.units.find((u) => u.owner === 'red' && u.type === 'trooper')!;
+    // Mette il nemico a due caselle dal Drone, poi muove il Drone accanto a lui.
+    drone.pos = { col: 7, row: 6 };
+    enemy.pos = { col: 7, row: 4 };
+    s.units = s.units.filter((u) => u === drone || u === enemy || u.type === 'commander');
+    expect(enemy.revealed).toBe(false);
+    s = applyAction(s, { kind: 'move', unitId: drone.id, to: { col: 7, row: 5 } });
+    expect(s.units.find((u) => u.id === enemy.id)!.revealed).toBe(true);
+  });
+});
+
 describe('combattimento', () => {
   it('il più forte vince', () => {
     expect(resolveCombat(unit('titan'), unit('trooper', 'red'))).toMatchObject({ attackerDies: false, defenderDies: true });
@@ -91,11 +106,17 @@ describe('combattimento', () => {
 });
 
 describe('partita', () => {
-  it('stato iniziale: 12 unità per lato, Blu inizia con 2 PC', () => {
+  it('stato iniziale: 12 unità per lato, Blu inizia con 1 PC e lo schieramento è ragionato', () => {
     const s = createGame(42);
     expect(s.units.filter((u) => u.owner === 'blue')).toHaveLength(12);
     expect(s.units.filter((u) => u.owner === 'red')).toHaveLength(12);
-    expect(s.commandPoints).toBe(2);
+    expect(s.commandPoints).toBe(1);
+    for (const p of ['blue', 'red'] as const) {
+      const mines = s.units.filter((u) => u.owner === p && u.type === 'mine');
+      expect(mines.every((m) => distance(m.pos, s.radios[p]) === 1)).toBe(true);
+      const cmd = s.units.find((u) => u.owner === p && u.type === 'commander')!;
+      expect(distance(cmd.pos, s.radios[p])).toBeGreaterThanOrEqual(4);
+    }
   });
 
   it('le partite casuali terminano sempre', () => {

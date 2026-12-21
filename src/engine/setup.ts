@@ -1,9 +1,9 @@
 // Creazione dello stato iniziale con schieramento automatico.
 import type { Coord, GameState, Player, Unit, UnitType } from './types';
-import { UNIT_DEFS, FIRST_TURN_POINTS } from './units';
+import { FIRST_TURN_POINTS } from './units';
 import { BACK_ROW, COLS, DEPLOY_ROWS, terrainAt } from './map';
-import { mulberry32, shuffle } from './rng';
-import { sameCoord } from './hex';
+import { mulberry32 } from './rng';
+import { distance, sameCoord } from './hex';
 
 function deployCells(player: Player): Coord[] {
   const cells: Coord[] = [];
@@ -13,20 +13,44 @@ function deployCells(player: Player): Coord[] {
   return cells;
 }
 
+/** Estrae a caso una casella tra quelle che soddisfano il filtro (o tra tutte, se nessuna lo soddisfa). */
+function pick(free: Coord[], rnd: () => number, ok: (c: Coord) => boolean): Coord {
+  const good = free.filter(ok);
+  const pool = good.length > 0 ? good : free;
+  const c = pool[Math.floor(rnd() * pool.length)];
+  free.splice(free.indexOf(c), 1);
+  return c;
+}
+
+/**
+ * Schieramento automatico ragionato, uguale per i due giocatori:
+ * Mine accanto alla Radio, Titano di guardia, Comandante nelle retrovie lontano dalla Radio,
+ * unità veloci ed esche in prima fila, Railgun in seconda.
+ */
 function deploy(player: Player, rnd: () => number): { units: Unit[]; radio: Coord } {
-  // La Radio va nell'ultima fila, in una colonna centrale.
   const radio: Coord = { col: 3 + Math.floor(rnd() * (COLS - 6)), row: BACK_ROW[player] };
-  const free = shuffle(deployCells(player).filter((c) => !sameCoord(c, radio)), rnd);
+  const free = deployCells(player).filter((c) => !sameCoord(c, radio));
+  // Righe ordinate dalla prima linea alle retrovie.
+  const [front, middle, back] = [...DEPLOY_ROWS[player]].sort(
+    (a, b) => Math.abs(a - BACK_ROW[player]) > Math.abs(b - BACK_ROW[player]) ? -1 : 1,
+  );
 
-  const types: UnitType[] = [];
-  for (const [t, def] of Object.entries(UNIT_DEFS)) for (let i = 0; i < def.count; i++) types.push(t as UnitType);
+  const placed: { type: UnitType; pos: Coord }[] = [];
+  const put = (type: UnitType, ok: (c: Coord) => boolean) => placed.push({ type, pos: pick(free, rnd, ok) });
 
-  // TODO: schieramento più furbo (Mine vicino alla Radio, Comandante nelle retrovie).
-  const units = types.map((type, i) => ({
+  put('mine', (c) => distance(c, radio) === 1 && c.row !== radio.row);
+  put('mine', (c) => distance(c, radio) === 1);
+  put('titan', (c) => distance(c, radio) === 2);
+  put('commander', (c) => c.row === back && distance(c, radio) >= 4);
+  put('railgun', (c) => c.row === middle);
+  for (const t of ['drone', 'drone', 'trooper', 'trooper', 'hologram', 'hologram'] as UnitType[]) put(t, (c) => c.row === front);
+  put('hacker', (c) => c.row === front || c.row === middle);
+
+  const units = placed.map(({ type, pos }, i) => ({
     id: `${player[0]}${i}`,
     owner: player,
     type,
-    pos: free[i],
+    pos,
     revealed: false,
     acted: false,
   }));

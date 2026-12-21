@@ -11,8 +11,8 @@ import { HEX, TERRAIN_DEFS, terrainSvg } from './terrainArt';
 
 const SIZE = HEX;
 const W = SIZE * Math.sqrt(3);
-const MARGIN = 34;
-const MARGIN_TOP = 34;
+const MARGIN = 22;
+const MARGIN_TOP = 22;
 const BOARD_W = W * (COLS + 0.5);
 const BOARD_H = SIZE * 1.5 * (ROWS - 1) + SIZE * 2;
 const BOUNDS = { x: -W / 2, y: -SIZE, w: BOARD_W, h: BOARD_H };
@@ -132,16 +132,8 @@ export function Board({ game, viewer, showAll, selectedId, moves, attacks, shots
         </marker>
       </defs>
 
-      {/* Cornice e coordinate */}
-      <rect x={-W / 2 - 16} y={-SIZE - 16} width={BOARD_W + 32} height={BOARD_H + 32} rx="4" className="board-frame" />
-      {Array.from({ length: COLS }, (_, i) => (
-        <text key={`c${i}`} x={W * (i + 0.25)} y={BOARD_H - SIZE + 27} className="coord-label">{String.fromCharCode(65 + i)}</text>
-      ))}
-      {Array.from({ length: ROWS }, (_, i) => (
-        <text key={`r${i}`} x={-W / 2 - 25} y={SIZE * 1.5 * i} dy="0.35em" className="coord-label">{i + 1}</text>
-      ))}
-
-      <g dangerouslySetInnerHTML={{ __html: terrain }} />
+      {/* Niente cornice né coordinate: il terreno si stacca dal fondo crema con un'ombra */}
+      <g className="board-terrain" dangerouslySetInnerHTML={{ __html: terrain }} />
 
       {/* Fari delle basi */}
       <g clipPath="url(#board-clip)">

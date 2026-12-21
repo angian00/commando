@@ -8,11 +8,10 @@ interface Props {
   selected: Unit | null;
   myTurn: boolean;
   onEndTurn: () => void;
-  onScan: () => void;
   onNewGame: () => void;
 }
 
-export function SidePanel({ game, selected, myTurn, onEndTurn, onScan, onNewGame }: Props) {
+export function SidePanel({ game, selected, myTurn, onEndTurn, onNewGame }: Props) {
   const def = selected ? UNIT_DEFS[selected.type] : null;
   return (
     <aside className="panel">
@@ -64,9 +63,6 @@ export function SidePanel({ game, selected, myTurn, onEndTurn, onScan, onNewGame
               </div>
             </div>
             <p className="ability">{def.ability}</p>
-            {selected.type === 'drone' && myTurn && !selected.acted && (
-              <button className="btn" onClick={onScan}>◈ Scansione (1 PC)</button>
-            )}
           </>
         ) : (
           <p className="hint">Seleziona una tua unità.</p>

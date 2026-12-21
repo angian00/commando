@@ -80,7 +80,6 @@ export function RulesModal({ onClose }: { onClose: () => void }) {
           <ul>
             <li><b>Muovi / Attacca</b>: fino al movimento dell'unità, solo su caselle libere. Entrare in una casella nemica è un attacco.</li>
             <li><b>Tiro</b> (Railgun): colpisce a distanza 2–3, in linea retta e senza ostacoli, con forza {RAILGUN_SHOT_STRENGTH}.</li>
-            <li><b>Scansione</b> (Drone): rivela i nemici nelle caselle adiacenti.</li>
           </ul>
         </section>
 
@@ -91,8 +90,8 @@ export function RulesModal({ onClose }: { onClose: () => void }) {
             <MiniToken type="titan" owner="red" />
             <ExposedSample />
             <p>
-              Le unità nemiche sono <b>coperte</b>. Diventano visibili per sempre quando combattono, sparano o vengono
-              scansionate, e per il tempo in cui restano nella luce di un faro. Le tue unità che il nemico vede in quel
+              Le unità nemiche sono <b>coperte</b>. Diventano visibili per sempre quando combattono, sparano o finiscono
+              accanto a un tuo Drone, e per il tempo in cui restano nella luce di un faro. Le tue unità che il nemico vede in quel
               momento hanno l'<b>occhio</b> rosso.
             </p>
           </div>

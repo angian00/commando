@@ -136,7 +136,6 @@ export default function App() {
           selected={selected}
           myTurn={myTurn}
           onEndTurn={() => dispatch({ kind: 'endTurn' })}
-          onScan={() => selected && dispatch({ kind: 'scan', unitId: selected.id })}
           onNewGame={newGame}
         />
       </main>

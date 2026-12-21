@@ -33,20 +33,19 @@ All'inizio della partita tutte le unità sono **coperte**: l'avversario vede la 
 | ⬢ **Titano** (mech) | 1 | 6 | 1 | È l'unità più forte. |
 | ▲ **Esotruppa** | 2 | 4 | 2 | — |
 | ⌖ **Railgun** | 1 | 2 | 1 | **Tiro** a distanza 2–3 in linea retta, con forza 5. Quando spara si rivela. |
-| ◈ **Drone** | 2 | 1 | 3 | **Scansione**: rivela tutti i nemici adiacenti. |
+| ◈ **Drone** | 2 | 1 | 3 | **Sensori**: rivela automaticamente i nemici nelle caselle adiacenti. |
 | ⌁ **Hacker** | 1 | 2 | 2 | Disinnesca le Mine. **Disturbo**: a 2 caselle o meno dalla Radio nemica ne spegne il faro. |
 | ✕ **Mina** | 2 | — | 0 | Distrugge chi la attacca, tranne l'Hacker. |
 | ◌ **Ologramma** | 2 | 0 | 2 | È un'esca: se viene attaccato svanisce. Non può attaccare. |
 
 ## 4. Il turno: 3 Punti Comando
 
-All'inizio del turno ricevi **3 Punti Comando (PC)**. Il Blu, al suo primo turno, ne riceve 2. Ogni azione costa **1 PC**, e **ogni unità può fare una sola azione per turno**. I PC che non usi vanno persi.
+All'inizio del turno ricevi **3 Punti Comando (PC)**. Il Blu, che muove per primo, al suo primo turno ne riceve 1. Ogni azione costa **1 PC**, e **ogni unità può fare una sola azione per turno**. I PC che non usi vanno persi.
 
 | Azione | Cosa fa |
 |---|---|
 | **Muovi / Attacca** | L'unità si sposta fino al suo valore di movimento, passando solo per caselle libere. Se entra in una casella nemica, attacca. |
 | **Tiro** (solo Railgun) | Colpisce un nemico a distanza 2 o 3, in linea retta e senza ostacoli. |
-| **Scansione** (solo Drone) | Rivela le unità nemiche nelle caselle adiacenti. |
 
 Poi premi **Fine turno**.
 
@@ -72,7 +71,7 @@ Ogni Radio ha un **faro** che illumina un **cono di 60°** fino a **4 caselle** 
 
 ## 7. Prima della partita
 
-Lo schieramento viene generato in automatico. Lo schieramento manuale è previsto in una versione successiva.
+Lo schieramento è automatico e uguale per i due giocatori: Mine accanto alla Radio, Titano di guardia, Comandante nelle retrovie, unità veloci ed esche in prima fila.
 
 ---
 

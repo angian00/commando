@@ -2,7 +2,7 @@
 import type { Action, Coord, GameState, Player, Unit } from './types';
 import { opponent } from './types';
 import { UNIT_DEFS, RAILGUN_SHOT_STRENGTH, COMMAND_POINTS, MAX_ROUNDS } from './units';
-import { coordLabel, inBounds, terrainAt } from './map';
+import { inBounds, terrainAt } from './map';
 import { nextBeacon } from './beacon';
 import { distance, neighbors, sameCoord, straightLineBetween } from './hex';
 
@@ -79,10 +79,24 @@ export function shootTargets(s: GameState, u: Unit): Coord[] {
     .map((t) => t.pos);
 }
 
-function scanCandidates(s: GameState, u: Unit): Unit[] {
-  return neighbors(u.pos)
-    .map((c) => unitAt(s, c))
-    .filter((t): t is Unit => !!t && t.owner !== u.owner && !t.revealed);
+/**
+ * Sensori dei Droni: ogni unità nemica adiacente a un Drone viene rivelata per sempre.
+ * Si applica dopo ogni azione, quindi vale sia se il Drone si avvicina sia se è il nemico ad avvicinarsi.
+ */
+function droneSensors(s: GameState): void {
+  for (const d of s.units) {
+    if (d.type !== 'drone') continue;
+    const found = neighbors(d.pos)
+      .map((c) => unitAt(s, c))
+      .filter((t): t is Unit => !!t && t.owner !== d.owner && !t.revealed);
+    if (found.length === 0) continue;
+    found.forEach((t) => (t.revealed = true));
+    s.log.push({
+      round: s.round,
+      player: d.owner,
+      text: `Un Drone rileva ${found.length === 1 ? "un'unità nemica" : `${found.length} unità nemiche`}.`,
+    });
+  }
 }
 
 /** Tutte le azioni legali del giocatore di turno. */
@@ -94,7 +108,6 @@ export function getLegalActions(s: GameState): Action[] {
     const { moves, attacks } = moveTargets(s, u);
     for (const to of [...moves, ...attacks]) out.push({ kind: 'move', unitId: u.id, to });
     for (const target of shootTargets(s, u)) out.push({ kind: 'shoot', unitId: u.id, target });
-    if (u.type === 'drone' && scanCandidates(s, u).length > 0) out.push({ kind: 'scan', unitId: u.id });
   }
   out.push({ kind: 'endTurn' });
   return out;
@@ -145,7 +158,7 @@ export function applyAction(prev: GameState, action: Action): GameState {
       const name = UNIT_DEFS[u.type].name;
       if (moves.some((c) => sameCoord(c, action.to))) {
         u.pos = action.to;
-        log(s, `Un'unità si sposta in ${coordLabel(action.to)}.`);
+        log(s, `Un'unità si sposta.`);
       } else if (attacks.some((c) => sameCoord(c, action.to))) {
         const def = unitAt(s, action.to)!;
         const r = resolveCombat(u, def);
@@ -177,21 +190,14 @@ export function applyAction(prev: GameState, action: Action): GameState {
       u.acted = true;
       break;
     }
-    case 'scan': {
-      const u = getUnit(s, action.unitId);
-      const found = scanCandidates(s, u);
-      if (!canAct(s, u) || u.type !== 'drone' || found.length === 0) throw new Error('Scansione non valida.');
-      found.forEach((t) => (t.revealed = true));
-      log(s, `Un Drone esegue una scansione: ${found.length} unità rivelate.`);
-      u.acted = true;
-      break;
-    }
     case 'endTurn':
       startNextTurn(s);
+      droneSensors(s);
       return s;
   }
 
   s.commandPoints -= 1;
+  droneSensors(s);
   return s;
 }
 

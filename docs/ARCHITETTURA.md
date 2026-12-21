@@ -94,7 +94,7 @@ Si sviluppa per livelli, così da avere sempre qualcosa che funziona:
    - l'unità si è mossa → non è una Mina;
    - ha fatto 3 passi → è un Drone;
    - ha attaccato → non è un Ologramma;
-   - c'è stato un combattimento o una scansione, oppure l'unità è passata nella luce di un faro → il tipo è certo, e l'AI continua a tracciarlo anche quando torna al buio.
+   - c'è stato un combattimento, l'unità è finita accanto a un Drone, oppure l'unità è passata nella luce di un faro → il tipo è certo, e l'AI continua a tracciarlo anche quando torna al buio.
 4. **Determinizzazione** (se avanza tempo): l'AI campiona N assegnazioni plausibili dei tipi nascosti, valuta le sequenze di azioni del turno su ciascuna e sceglie quella con il punteggio medio più alto (ISMCTS leggero). Il calcolo gira in un Web Worker per non bloccare la UI.
 
 **Elemento da mostrare in demo**: un pannello "Intel" mostra, sulle unità del giocatore, le probabilità stimate dall'AI ("Rosso pensa: 62% Titano"). Si attiva con un toggle.
@@ -117,7 +117,7 @@ Si sviluppa per livelli, così da avere sempre qualcosa che funziona:
 
 | Fase | Contenuto | Stato |
 |---|---|---|
-| 1 | Scheletro: tavoliere, schieramento casuale, movimento, attacco, Tiro, Scansione, fari, Uplink, vittoria, AI casuale | ✅ |
+| 1 | Scheletro: tavoliere, schieramento casuale, movimento, attacco, Tiro, sensori dei Droni, fari, Uplink, vittoria, AI casuale | ✅ |
 | 2 | Feedback visivo (animazioni, rivelazioni, effetti dei fari), regole in-app | 🟨 |
 | 3 | AI euristica e belief tracking (fatto), pannello Intel | 🟨 |
 | 4 | Schieramento manuale, tutorial interattivo, animazioni, audio | ⬜ |
