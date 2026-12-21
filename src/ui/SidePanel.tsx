@@ -1,6 +1,6 @@
 import type { GameState, Unit } from '../engine/types';
 import { UNIT_DEFS, COMMAND_POINTS } from '../engine/units';
-import { UnitIcon } from './icons';
+import { MiniToken } from './Rules';
 
 interface Props {
   game: GameState;
@@ -20,8 +20,11 @@ export function SidePanel({ game, selected, myTurn, onEndTurn, onScan, onNewGame
           <span>ROUND</span>
           <strong>{game.round}</strong>
         </div>
-        <div className={`turn ${game.current}`}>
-          {game.phase === 'over' ? 'FINE PARTITA' : myTurn ? 'IL TUO TURNO' : 'TURNO NEMICO…'}
+        <div className="hud-row">
+          <span>TURNO</span>
+          <span className={`turn ${game.current} ${myTurn ? '' : 'waiting'}`}>
+            {game.phase === 'over' ? 'Fine partita' : myTurn ? 'Blu · tocca a te' : 'Rosso · in azione'}
+          </span>
         </div>
         <div className="hud-row">
           <span>PUNTI COMANDO</span>
@@ -45,9 +48,7 @@ export function SidePanel({ game, selected, myTurn, onEndTurn, onScan, onNewGame
         {def && selected ? (
           <>
             <div className="unit-head">
-              <svg className="portrait" viewBox="-13 -13 26 26">
-                <UnitIcon type={selected.type} />
-              </svg>
+              <MiniToken type={selected.type} size={64} />
               <div>
                 <h3>{def.name}</h3>
                 <div className="stat"><span>FORZA</span><b>{def.strength ?? '—'}</b></div>

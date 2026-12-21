@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Coord, GameState, Player } from '../engine/types';
 import { allCoords, COLS, ROWS, terrainAt } from '../engine/map';
 import { hexCorners, key, sameCoord, toPixel } from '../engine/hex';
-import { isLit, nextSearchlightCol } from '../engine/rules';
+import { BEACON_RANGE, SECTOR_WIDTH_DEG, isLit, nextBeacon, sectorCenterDeg } from '../engine/beacon';
 import { visibleType } from '../engine/view';
 import { UNIT_DEFS } from '../engine/units';
 import { RadioMarker, type RadioVariant } from './RadioMarker';
@@ -12,7 +12,7 @@ import { HEX, TERRAIN_DEFS, terrainSvg } from './terrainArt';
 const SIZE = HEX;
 const W = SIZE * Math.sqrt(3);
 const MARGIN = 34;
-const MARGIN_TOP = 78; // spazio per il proiettore del Riflettore
+const MARGIN_TOP = 34;
 const BOARD_W = W * (COLS + 0.5);
 const BOARD_H = SIZE * 1.5 * (ROWS - 1) + SIZE * 2;
 const BOUNDS = { x: -W / 2, y: -SIZE, w: BOARD_W, h: BOARD_H };
@@ -31,30 +31,27 @@ interface Props {
   radioVariant?: RadioVariant;
 }
 
-function Searchlight({ col, nextCol }: { col: number; nextCol: number }) {
-  const cx = W * (col + 0.25);
-  const nx = W * (nextCol + 0.25);
-  const lampY = -SIZE - 46;
+/** Cono di luce del faro di una base, con il proiettore; ruota con una transizione. */
+function BeaconLight({ owner, game }: { owner: Player; game: GameState }) {
+  const { x, y } = toPixel(game.radios[owner], SIZE);
+  const r = (BEACON_RANGE + 0.55) * W;
+  const half = (SECTOR_WIDTH_DEG / 2) * (Math.PI / 180);
+  const wedge = `M0 0 L${r * Math.cos(-half)} ${r * Math.sin(-half)} A${r} ${r} 0 0 1 ${r * Math.cos(half)} ${r * Math.sin(half)} Z`;
+  const angle = sectorCenterDeg(owner, game.beacons[owner].sector);
+  const nextAngle = sectorCenterDeg(owner, nextBeacon(game.beacons[owner]).sector);
   return (
-    <>
-      <g className="beam-ghost" style={{ transform: `translateX(${nx}px)` }}>
-        <path d={`M0 ${lampY + 12} L0 ${BOARD_H - SIZE}`} />
+    <g transform={`translate(${x},${y})`} className="beacon">
+      <g style={{ transform: `rotate(${nextAngle}deg)` }} className="beacon-next">
+        <path d={wedge} />
       </g>
-      <g className="searchlight" style={{ transform: `translateX(${cx}px)` }}>
-        <polygon
-          points={`-8,${lampY + 10} 8,${lampY + 10} ${W * 0.8},${-SIZE} ${W * 0.8},${BOARD_H - SIZE} ${-W * 0.8},${BOARD_H - SIZE} ${-W * 0.8},${-SIZE}`}
-          fill="url(#beam)"
-          filter="url(#soft)"
-          className="beam"
-        />
-        <g transform={`translate(0,${lampY})`}>
-          <rect x="-4" y="-16" width="8" height="9" fill="#3b3e38" />
-          <rect x="-14" y="-8" width="28" height="16" rx="3" fill="#565a52" stroke="#262823" strokeWidth="1.5" />
-          <rect x="-14" y="-3" width="28" height="2" fill="#3b3e38" />
-          <ellipse cy="9" rx="11" ry="3.4" fill="#f4ecc8" stroke="#8d866a" strokeWidth="1" />
+      <g style={{ transform: `rotate(${angle}deg)` }} className="beacon-rot">
+        <path d={wedge} fill="url(#beam)" className="beam" />
+        <g transform={`translate(${SIZE * 1.12},0)`}>
+          <rect x="-7" y="-9" width="12" height="18" rx="2.5" fill="#565a52" stroke="#1d1b17" strokeWidth="1.5" />
+          <rect x="4" y="-7.5" width="3.5" height="15" rx="1.5" fill="#f4ecc8" stroke="#8d866a" strokeWidth="1" />
         </g>
       </g>
-    </>
+    </g>
   );
 }
 
@@ -86,7 +83,6 @@ function UnitCard({ x, y, owner, type }: { x: number; y: number; owner: Player; 
 
 export function Board({ game, viewer, showAll, selectedId, moves, attacks, shots, onCellClick, tokenVariant = 'v3', radioVariant = 'p2' }: Props) {
   const has = (list: Coord[], c: Coord) => list.some((x) => sameCoord(x, c));
-  const nextLit = nextSearchlightCol(game);
   const coords = allCoords();
   const vb = `${-W / 2 - MARGIN} ${-SIZE - MARGIN_TOP} ${BOARD_W + MARGIN * 2} ${BOARD_H + MARGIN_TOP + MARGIN}`;
 
@@ -96,7 +92,8 @@ export function Board({ game, viewer, showAll, selectedId, moves, attacks, shots
   const terrain = useMemo(() => terrainSvg(BOUNDS, 'board-clip'), []);
 
   // Scheda dell'unità sotto il mouse, solo se il suo tipo è visibile.
-  const hovered = hover ? game.units.find((u) => sameCoord(u.pos, hover)) : undefined;
+  // Per l'unità selezionata la scheda è già nel pannello laterale: qui coprirebbe le caselle evidenziate.
+  const hovered = hover ? game.units.find((u) => sameCoord(u.pos, hover) && u.id !== selectedId) : undefined;
   const hoveredType = hovered ? (showAll ? hovered.type : visibleType(game, hovered, viewer)) : null;
 
   return (
@@ -113,13 +110,11 @@ export function Board({ game, viewer, showAll, selectedId, moves, attacks, shots
           <stop offset="0" stopColor="rgba(255,246,215,0.42)" />
           <stop offset="1" stopColor="rgba(255,246,215,0.16)" />
         </radialGradient>
-        <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="rgba(255,248,220,0.38)" />
-          <stop offset="1" stopColor="rgba(255,248,220,0.04)" />
-        </linearGradient>
-        <filter id="soft" x="-50%" y="-10%" width="200%" height="120%">
-          <feGaussianBlur stdDeviation="8" />
-        </filter>
+        <radialGradient id="beam" gradientUnits="userSpaceOnUse" cx="0" cy="0" r={(BEACON_RANGE + 0.55) * W}>
+          <stop offset="0" stopColor="rgba(255,248,220,0.5)" />
+          <stop offset="0.8" stopColor="rgba(255,248,220,0.18)" />
+          <stop offset="1" stopColor="rgba(255,248,220,0)" />
+        </radialGradient>
         <TokenDefs />
       </defs>
 
@@ -134,12 +129,16 @@ export function Board({ game, viewer, showAll, selectedId, moves, attacks, shots
 
       <g dangerouslySetInnerHTML={{ __html: terrain }} />
 
-      {/* Riflettore */}
+      {/* Fari delle basi */}
+      <g clipPath="url(#board-clip)">
+        <BeaconLight owner="blue" game={game} />
+        <BeaconLight owner="red" game={game} />
+      </g>
       {coords.filter((c) => isLit(game, c)).map((c) => {
         const { x, y } = toPixel(c, SIZE);
         return <polygon key={key(c)} points={hexCorners(x, y, SIZE)} fill="url(#lit-cell)" className="lit-cell" />;
       })}
-      {coords.filter((c) => c.col === nextLit).map((c) => {
+      {coords.filter((c) => isLit(game, c, true) && !isLit(game, c)).map((c) => {
         const { x, y } = toPixel(c, SIZE);
         return <polygon key={key(c)} points={hexCorners(x, y, SIZE * 0.9)} className="next-lit" />;
       })}
@@ -179,8 +178,6 @@ export function Board({ game, viewer, showAll, selectedId, moves, attacks, shots
           />
         );
       })}
-
-      <Searchlight col={game.searchlight.col} nextCol={nextLit} />
 
       {hovered && hoveredType && <UnitCard x={toPixel(hovered.pos, SIZE).x} y={toPixel(hovered.pos, SIZE).y} owner={hovered.owner} type={hoveredType} />}
 

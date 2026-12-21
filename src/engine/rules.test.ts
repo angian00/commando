@@ -5,6 +5,7 @@ import { chooseAiAction } from '../ai/aiPlayer';
 import { mulberry32 } from './rng';
 import type { Unit } from './types';
 import { distance, neighbors } from './hex';
+import { BEACON_RANGE, inBeam, nextBeacon } from './beacon';
 
 const unit = (type: Unit['type'], owner: Unit['owner'] = 'blue'): Unit => ({
   id: type, owner, type, pos: { col: 0, row: 0 }, revealed: false, acted: false,
@@ -13,6 +14,28 @@ const unit = (type: Unit['type'], owner: Unit['owner'] = 'blue'): Unit => ({
 describe('hex', () => {
   it('i vicini sono a distanza 1', () => {
     for (const n of neighbors({ col: 4, row: 5 })) expect(distance({ col: 4, row: 5 }, n)).toBe(1);
+  });
+});
+
+describe('fari', () => {
+  const radio = { col: 7, row: 9 };
+  it('il settore centrale illumina dritto davanti alla base, fino alla portata', () => {
+    expect(inBeam(radio, 'blue', 0, { col: 7, row: 7 })).toBe(true);
+    expect(inBeam(radio, 'blue', 0, { col: 7, row: 9 - BEACON_RANGE })).toBe(true);
+    expect(inBeam(radio, 'blue', 0, { col: 7, row: 9 - BEACON_RANGE - 1 })).toBe(false);
+  });
+  it('i settori laterali illuminano di lato e non al centro', () => {
+    expect(inBeam(radio, 'blue', -1, { col: 5, row: 9 })).toBe(true);
+    expect(inBeam(radio, 'blue', 1, { col: 9, row: 9 })).toBe(true);
+    expect(inBeam(radio, 'blue', -1, { col: 7, row: 7 })).toBe(false);
+  });
+  it('la Radio stessa non è illuminata', () => {
+    expect(inBeam(radio, 'blue', 0, radio)).toBe(false);
+  });
+  it('la rotazione rimbalza tra sinistra e destra', () => {
+    const seq = [{ sector: -1, dir: 1 } as const];
+    for (let i = 0; i < 4; i++) seq.push(nextBeacon(seq[seq.length - 1]) as never);
+    expect(seq.map((b) => b.sector)).toEqual([-1, 0, 1, 0, -1]);
   });
 });
 

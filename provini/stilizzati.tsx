@@ -14,9 +14,9 @@ const NAMES: Record<TokenVariant, [string, string]> = {
 };
 const TYPES: (UnitType | null)[] = ['commander', 'titan', 'trooper', 'railgun', 'drone', 'hacker', 'mine', 'hologram', null];
 
-// Partita di esempio: il Riflettore spostato al centro e una unità rossa rivelata.
+// Partita di esempio: fari al centro e una unità rossa rivelata.
 const game = createGame(7);
-game.searchlight = { col: 6, dir: 1 };
+game.beacons = { blue: { sector: 0, dir: 1 }, red: { sector: 0, dir: 1 } };
 game.units.find((u) => u.owner === 'red' && u.type === 'titan')!.revealed = true;
 
 function Strip({ variant }: { variant: TokenVariant }) {

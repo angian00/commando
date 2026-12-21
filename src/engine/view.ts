@@ -1,6 +1,6 @@
 // Informazione nascosta: cosa vede un giocatore di un'unità.
 import type { GameState, Player, Unit, UnitType } from './types';
-import { isLit } from './rules';
+import { isLit } from './beacon';
 
 /** Il tipo dell'unità come lo vede `viewer`, oppure null se è coperta. */
 export function visibleType(s: GameState, u: Unit, viewer: Player): UnitType | null {

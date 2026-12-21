@@ -23,7 +23,7 @@ export interface Unit {
   owner: Player;
   type: UnitType;
   pos: Coord;
-  /** Rivelata in modo permanente (combattimento, tiro, scansione). */
+  /** Rivelata in modo permanente (combattimento, tiro, scansione); la luce dei fari rivela solo finché dura. */
   revealed: boolean;
   /** Ha già agito in questo turno. */
   acted: boolean;
@@ -31,8 +31,9 @@ export interface Unit {
 
 export type Terrain = 'open' | 'rock' | 'ruins';
 
-export interface Searchlight {
-  col: number;
+/** Faro di una base: settore illuminato (-1 sinistra, 0 centro, 1 destra) e verso di rotazione. */
+export interface Beacon {
+  sector: -1 | 0 | 1;
   dir: 1 | -1;
 }
 
@@ -49,7 +50,7 @@ export interface GameState {
   commandPoints: number;
   units: Unit[];
   radios: Record<Player, Coord>;
-  searchlight: Searchlight;
+  beacons: Record<Player, Beacon>;
   winner: Player | 'draw' | null;
   winReason: string | null;
   log: LogEntry[];

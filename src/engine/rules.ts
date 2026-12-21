@@ -1,8 +1,9 @@
-// Regole: azioni legali, applicazione delle azioni, combattimento, Riflettore, vittoria.
+// Regole: azioni legali, applicazione delle azioni, combattimento, fari, vittoria.
 import type { Action, Coord, GameState, Player, Unit } from './types';
 import { opponent } from './types';
 import { UNIT_DEFS, RAILGUN_SHOT_STRENGTH, COMMAND_POINTS, MAX_ROUNDS } from './units';
-import { COLS, inBounds, terrainAt } from './map';
+import { inBounds, terrainAt } from './map';
+import { nextBeacon } from './beacon';
 import { distance, neighbors, sameCoord, straightLineBetween } from './hex';
 
 // ---------------------------------------------------------------- utilità
@@ -16,7 +17,6 @@ export const getUnit = (s: GameState, id: string): Unit => {
   return u;
 };
 
-export const isLit = (s: GameState, c: Coord): boolean => c.col === s.searchlight.col;
 
 function canAct(s: GameState, u: Unit): boolean {
   return s.phase === 'play' && u.owner === s.current && !u.acted && s.commandPoints > 0;
@@ -202,27 +202,11 @@ export function applyAction(prev: GameState, action: Action): GameState {
 
 // ---------------------------------------------------------------- turni
 
-function advanceSearchlight(s: GameState): void {
-  let col = s.searchlight.col + s.searchlight.dir;
-  let dir = s.searchlight.dir;
-  if (col < 0 || col >= COLS) {
-    dir = (-dir) as 1 | -1;
-    col = s.searchlight.col + dir;
-  }
-  s.searchlight = { col, dir };
-}
-
-export function nextSearchlightCol(s: GameState): number {
-  const c = s.searchlight.col + s.searchlight.dir;
-  return c < 0 || c >= COLS ? s.searchlight.col - s.searchlight.dir : c;
-}
-
 function startNextTurn(s: GameState): void {
   const next: Player = opponent(s.current);
-  if (next === 'blue') {
-    s.round += 1;
-    advanceSearchlight(s);
-  }
+  if (next === 'blue') s.round += 1;
+  // I fari ruotano a ogni turno, di entrambi i giocatori.
+  s.beacons = { blue: nextBeacon(s.beacons.blue), red: nextBeacon(s.beacons.red) };
   s.current = next;
   s.commandPoints = COMMAND_POINTS;
   s.units.forEach((u) => (u.acted = false));

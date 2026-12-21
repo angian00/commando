@@ -44,7 +44,7 @@ export function createGame(seed: number = Date.now() % 1_000_000): GameState {
     commandPoints: FIRST_TURN_POINTS,
     units: [...blue.units, ...red.units],
     radios: { blue: blue.radio, red: red.radio },
-    searchlight: { col: 0, dir: 1 },
+    beacons: { blue: { sector: -1, dir: 1 }, red: { sector: 1, dir: -1 } },
     winner: null,
     winReason: null,
     log: [{ round: 1, player: 'blue', text: 'Operazione iniziata.' }],

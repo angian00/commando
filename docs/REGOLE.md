@@ -20,9 +20,9 @@ Perdi anche se, nel tuo turno, non hai più nessuna azione possibile.
 ## 2. Il tavoliere
 
 - Il tavoliere è esagonale, 15 × 10 caselle. Ogni giocatore schiera le unità nelle **3 file più vicine** a sé.
-- **Rocce**: nessuno può entrarci.
+- **Rocce**: nessuno può entrarci, e bloccano la linea di tiro del Railgun.
 - **Rovine**: ci si può entrare, ma bloccano la linea di tiro del Railgun.
-- La tua **Radio** sta nella tua ultima fila. È visibile a tutti, non si muove e non può essere distrutta. Le tue unità non possono entrarci.
+- La tua **Radio** sta nella tua ultima fila ed è segnata da un bersaglio del tuo colore. È visibile a tutti, non si muove e non può essere distrutta. Le tue unità non possono entrarci.
 
 ## 3. Le unità
 
@@ -61,17 +61,17 @@ Poi premi **Fine turno**.
 
 Un'unità rivelata resta rivelata fino alla fine della partita.
 
-## 6. ★ Il Riflettore
+## 6. ★ I fari delle basi
 
-Una torre neutrale proietta un **fascio di luce** su una **colonna** del tavoliere.
+Ogni Radio ha un **faro** che illumina un **cono di 60°** fino a **4 caselle** di distanza.
 
-- Tutte le unità nella colonna illuminata sono **visibili** a entrambi i giocatori, ma solo finché restano nella luce.
-- Alla fine di ogni round il fascio si sposta di **una colonna**: va da sinistra a destra e poi torna indietro.
-- Una sottile linea tratteggiata mostra dove sarà il fascio al round successivo, così puoi pianificare: aspettare che passi, oppure attraversare la zona in fretta.
+- Tutte le unità nella luce sono **visibili** a entrambi i giocatori, comprese le tue vicino alla tua base, ma solo finché restano illuminate.
+- A ogni turno, tuo e dell'avversario, i fari **ruotano** da soli di un settore: sinistra, centro, destra, centro, sinistra…
+- Un profilo tratteggiato mostra dove punterà ogni faro al turno successivo, così puoi scegliere il momento giusto per avvicinarti alla Radio nemica.
 
 ## 7. Prima della partita
 
-Lo schieramento viene generato in automatico. Puoi **scambiare due tue unità** cliccandole una dopo l'altra, finché non premi **Inizia**.
+Lo schieramento viene generato in automatico. Lo schieramento manuale è previsto in una versione successiva.
 
 ---
 
@@ -80,4 +80,4 @@ Lo schieramento viene generato in automatico. Puoi **scambiare due tue unità** 
 - Muovere un'unità per tante caselle rivela molto: le Mine non si muovono mai e solo i Droni fanno 3 passi.
 - Proteggi la Radio: un Hacker nemico che ci arriva vicino è una minaccia mortale.
 - Un Ologramma che avanza con decisione sembra un Titano. Approfittane.
-- Tieni d'occhio il Riflettore: non far passare il Comandante nella luce.
+- Tieni d'occhio i fari: non far passare il Comandante nella luce, e attacca la Radio quando il faro guarda altrove.
