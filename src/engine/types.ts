@@ -49,6 +49,8 @@ export interface GameState {
   round: number;
   commandPoints: number;
   units: Unit[];
+  /** Unità distrutte, nell'ordine: informazione pubblica, perché il combattimento le rivela. */
+  fallen: Unit[];
   radios: Record<Player, Coord>;
   beacons: Record<Player, Beacon>;
   winner: Player | 'draw' | null;

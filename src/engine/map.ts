@@ -36,6 +36,9 @@ export const DEPLOY_ROWS: Record<Player, number[]> = {
 
 export const BACK_ROW: Record<Player, number> = { red: 0, blue: 9 };
 
+/** Etichetta della casella come sul bordo del tavoliere, es. "K4". */
+export const coordLabel = (c: Coord): string => `${String.fromCharCode(65 + c.col)}${c.row + 1}`;
+
 export function allCoords(): Coord[] {
   const out: Coord[] = [];
   for (let row = 0; row < ROWS; row++) for (let col = 0; col < COLS; col++) out.push({ col, row });

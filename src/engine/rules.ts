@@ -2,7 +2,7 @@
 import type { Action, Coord, GameState, Player, Unit } from './types';
 import { opponent } from './types';
 import { UNIT_DEFS, RAILGUN_SHOT_STRENGTH, COMMAND_POINTS, MAX_ROUNDS } from './units';
-import { inBounds, terrainAt } from './map';
+import { coordLabel, inBounds, terrainAt } from './map';
 import { nextBeacon } from './beacon';
 import { distance, neighbors, sameCoord, straightLineBetween } from './hex';
 
@@ -122,6 +122,7 @@ export function resolveCombat(att: Unit, def: Unit): CombatResult {
 
 function removeUnit(s: GameState, u: Unit): void {
   s.units = s.units.filter((x) => x.id !== u.id);
+  s.fallen.push({ ...u, revealed: true });
   if (u.type === 'commander') {
     s.phase = 'over';
     s.winner = opponent(u.owner);
@@ -144,7 +145,7 @@ export function applyAction(prev: GameState, action: Action): GameState {
       const name = UNIT_DEFS[u.type].name;
       if (moves.some((c) => sameCoord(c, action.to))) {
         u.pos = action.to;
-        log(s, `Un'unità si sposta in ${action.to.col},${action.to.row}.`);
+        log(s, `Un'unità si sposta in ${coordLabel(action.to)}.`);
         if (u.type === 'hacker' && sameCoord(u.pos, s.radios[opponent(u.owner)])) {
           u.revealed = true;
           s.phase = 'over';

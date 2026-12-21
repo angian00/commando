@@ -33,8 +33,7 @@ src/
     beacon.ts         fari delle basi: geometria del cono e rotazione
     view.ts           vista di un giocatore (nasconde le unità coperte avversarie)
   ai/
-    aiPlayer.ts       scelta della mossa dell'AI
-    belief.ts         (da fare) stima probabilistica delle unità nemiche coperte
+    brain.ts          AI: memoria osservativa, probabilità sui tipi nascosti, valutazione delle azioni
     (engine/rules.test.ts)     test del motore, comprese 50 partite AI contro AI
   ui/
     Board.tsx         tavoliere SVG, caselle, evidenziazioni
@@ -120,7 +119,7 @@ Si sviluppa per livelli, così da avere sempre qualcosa che funziona:
 |---|---|---|
 | 1 | Scheletro: tavoliere, schieramento casuale, movimento, attacco, Tiro, Scansione, fari, Uplink, vittoria, AI casuale | ✅ |
 | 2 | Feedback visivo (animazioni, rivelazioni, effetti dei fari), regole in-app | 🟨 |
-| 3 | AI euristica e belief tracking, pannello Intel | ⬜ |
+| 3 | AI euristica e belief tracking (fatto), pannello Intel | 🟨 |
 | 4 | Schieramento manuale, tutorial interattivo, animazioni, audio | ⬜ |
 | 5 | Debriefing e replay, bilanciamento, deploy, demo | ⬜ |
 

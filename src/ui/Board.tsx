@@ -16,7 +16,6 @@ const MARGIN_TOP = 34;
 const BOARD_W = W * (COLS + 0.5);
 const BOARD_H = SIZE * 1.5 * (ROWS - 1) + SIZE * 2;
 const BOUNDS = { x: -W / 2, y: -SIZE, w: BOARD_W, h: BOARD_H };
-const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 interface Props {
   game: GameState;
@@ -121,7 +120,7 @@ export function Board({ game, viewer, showAll, selectedId, moves, attacks, shots
       {/* Cornice e coordinate */}
       <rect x={-W / 2 - 16} y={-SIZE - 16} width={BOARD_W + 32} height={BOARD_H + 32} rx="4" className="board-frame" />
       {Array.from({ length: COLS }, (_, i) => (
-        <text key={`c${i}`} x={W * (i + 0.25)} y={BOARD_H - SIZE + 27} className="coord-label">{LETTERS[i]}</text>
+        <text key={`c${i}`} x={W * (i + 0.25)} y={BOARD_H - SIZE + 27} className="coord-label">{String.fromCharCode(65 + i)}</text>
       ))}
       {Array.from({ length: ROWS }, (_, i) => (
         <text key={`r${i}`} x={-W / 2 - 25} y={SIZE * 1.5 * i} dy="0.35em" className="coord-label">{i + 1}</text>

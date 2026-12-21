@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createGame } from './setup';
 import { applyAction, getLegalActions, resolveCombat } from './rules';
-import { chooseAiAction } from '../ai/aiPlayer';
+import { AiBrain, randomAction } from '../ai/brain';
 import { mulberry32 } from './rng';
 import type { Unit } from './types';
 import { distance, neighbors } from './hex';
@@ -63,16 +63,35 @@ describe('partita', () => {
     expect(s.commandPoints).toBe(2);
   });
 
-  it('le partite AI contro AI terminano sempre', () => {
+  it('le partite casuali terminano sempre', () => {
     for (let seed = 1; seed <= 50; seed++) {
       let s = createGame(seed);
       const rnd = mulberry32(seed);
       let guard = 0;
       while (s.phase === 'play' && guard++ < 5000) {
-        s = applyAction(s, s.commandPoints > 0 ? chooseAiAction(s, rnd) : { kind: 'endTurn' });
+        s = applyAction(s, s.commandPoints > 0 ? randomAction(s, rnd) : { kind: 'endTurn' });
       }
       expect(s.phase).toBe('over');
       expect(getLegalActions(s)).toHaveLength(0);
     }
+  });
+
+  it("l'AI batte nettamente un avversario casuale", () => {
+    let wins = 0;
+    const N = 40;
+    for (let seed = 1; seed <= N; seed++) {
+      let s = createGame(seed);
+      const rnd = mulberry32(seed);
+      const ai = new AiBrain('red', rnd);
+      let guard = 0;
+      while (s.phase === 'play' && guard++ < 5000) {
+        ai.observe(s);
+        const a = s.commandPoints === 0 ? { kind: 'endTurn' as const } : s.current === 'red' ? ai.choose(s) : randomAction(s, rnd);
+        s = applyAction(s, a);
+      }
+      if (s.winner === 'red') wins++;
+    }
+    console.log(`AI contro casuale: ${wins}/${N} vittorie`);
+    expect(wins / N).toBeGreaterThanOrEqual(0.8);
   });
 });

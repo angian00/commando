@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Action, Coord, GameState } from './engine/types';
 import { createGame } from './engine/setup';
 import { applyAction, getLegalActions, moveTargets, shootTargets, unitAt } from './engine/rules';
 import { sameCoord } from './engine/hex';
-import { chooseAiAction } from './ai/aiPlayer';
+import { AiBrain } from './ai/brain';
 import { Board } from './ui/Board';
 import { SidePanel } from './ui/SidePanel';
 import { MainMenu } from './ui/MainMenu';
@@ -42,11 +42,23 @@ export default function App() {
     setSelectedId(null);
   };
 
+  // L'AI osserva ogni stato della partita, anche durante il turno del giocatore.
+  const brain = useRef(new AiBrain('red'));
+  useEffect(() => {
+    if (game) brain.current.observe(game);
+  }, [game]);
+
+  const newGame = () => {
+    brain.current = new AiBrain('red');
+    setGame(createGame());
+    setSelectedId(null);
+  };
+
   // Turno dell'AI: un'azione alla volta, con una pausa per renderla leggibile.
   useEffect(() => {
     if (!game || game.phase !== 'play' || game.current === HUMAN) return;
     const t = setTimeout(() => {
-      dispatch(game.commandPoints > 0 ? chooseAiAction(game) : { kind: 'endTurn' });
+      dispatch(game.commandPoints > 0 ? brain.current.choose(game) : { kind: 'endTurn' });
     }, AI_DELAY_MS);
     return () => clearTimeout(t);
   }, [game]);
@@ -69,7 +81,7 @@ export default function App() {
   if (!game)
     return (
       <>
-        <MainMenu onStart={() => setGame(createGame())} onRules={() => setShowRules(true)} />
+        <MainMenu onStart={newGame} onRules={() => setShowRules(true)} />
         {rules}
       </>
     );
@@ -117,10 +129,7 @@ export default function App() {
           myTurn={myTurn}
           onEndTurn={() => dispatch({ kind: 'endTurn' })}
           onScan={() => selected && dispatch({ kind: 'scan', unitId: selected.id })}
-          onNewGame={() => {
-            setGame(createGame());
-            setSelectedId(null);
-          }}
+          onNewGame={newGame}
         />
       </main>
       {rules}
