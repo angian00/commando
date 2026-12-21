@@ -1,0 +1,98 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { Action, Coord, GameState } from './engine/types';
+import { createGame } from './engine/setup';
+import { applyAction, moveTargets, shootTargets, unitAt } from './engine/rules';
+import { sameCoord } from './engine/hex';
+import { chooseAiAction } from './ai/aiPlayer';
+import { Board } from './ui/Board';
+import { SidePanel } from './ui/SidePanel';
+import { MainMenu } from './ui/MainMenu';
+
+const HUMAN = 'blue';
+const AI_DELAY_MS = 600;
+
+export default function App() {
+  const [game, setGame] = useState<GameState | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false); // debug: mostra le unità nemiche
+
+  const dispatch = (a: Action) => {
+    setGame((s) => {
+      if (!s) return s;
+      try {
+        return applyAction(s, a);
+      } catch (e) {
+        console.warn((e as Error).message); // azione non valida: lo stato non cambia
+        return s;
+      }
+    });
+    setSelectedId(null);
+  };
+
+  // Turno dell'AI: un'azione alla volta, con una pausa per renderla leggibile.
+  useEffect(() => {
+    if (!game || game.phase !== 'play' || game.current === HUMAN) return;
+    const t = setTimeout(() => {
+      dispatch(game.commandPoints > 0 ? chooseAiAction(game) : { kind: 'endTurn' });
+    }, AI_DELAY_MS);
+    return () => clearTimeout(t);
+  }, [game]);
+
+  const selected = game && selectedId ? game.units.find((u) => u.id === selectedId) ?? null : null;
+
+  const targets = useMemo(() => {
+    if (!game || !selected) return { moves: [], attacks: [], shots: [] as Coord[] };
+    return { ...moveTargets(game, selected), shots: shootTargets(game, selected) };
+  }, [game, selected]);
+
+  if (!game) return <MainMenu onStart={() => setGame(createGame())} />;
+
+  const myTurn = game.phase === 'play' && game.current === HUMAN;
+
+  const onCellClick = (c: Coord) => {
+    if (!myTurn) return;
+    if (selected) {
+      if (targets.moves.some((m) => sameCoord(m, c)) || targets.attacks.some((m) => sameCoord(m, c)))
+        return dispatch({ kind: 'move', unitId: selected.id, to: c });
+      if (targets.shots.some((m) => sameCoord(m, c)))
+        return dispatch({ kind: 'shoot', unitId: selected.id, target: c });
+    }
+    const u = unitAt(game, c);
+    setSelectedId(u && u.owner === HUMAN ? u.id : null);
+  };
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <h1>COMMANDO</h1>
+        <span className="subtitle">// SETTORE 2087</span>
+        <label className="debug">
+          <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> debug: mostra tutto
+        </label>
+      </header>
+      <main className="layout">
+        <Board
+          game={game}
+          viewer={HUMAN}
+          showAll={showAll}
+          selectedId={selectedId}
+          moves={targets.moves}
+          attacks={targets.attacks}
+          shots={targets.shots}
+          onCellClick={onCellClick}
+        />
+        <SidePanel
+          game={game}
+          selected={selected}
+          myTurn={myTurn}
+          onEndTurn={() => dispatch({ kind: 'endTurn' })}
+          onScan={() => selected && dispatch({ kind: 'scan', unitId: selected.id })}
+          onNewGame={() => {
+            setGame(createGame());
+            setSelectedId(null);
+          }}
+        />
+      </main>
+    </div>
+  );
+}
