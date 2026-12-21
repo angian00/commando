@@ -4,6 +4,7 @@ Gioco da tavolo digitale a turni su tavoliere esagonale: unità coperte, un Rifl
 
 - Regole: [docs/REGOLE.md](docs/REGOLE.md)
 - Architettura: [docs/ARCHITETTURA.md](docs/ARCHITETTURA.md)
+- Crediti (suoni e caratteri): [docs/CREDITI.md](docs/CREDITI.md)
 
 ## Avvio
 

@@ -79,7 +79,6 @@ body {
 .beacon-rot { transition: transform 0.9s cubic-bezier(0.6, 0, 0.3, 1); }
 .beam { mix-blend-mode: screen; }
 .lit-cell { pointer-events: none; mix-blend-mode: screen; }
-.next-lit { fill: none; stroke: #f4ecc8; stroke-width: 1.2; stroke-dasharray: 4 5; opacity: 0.45; pointer-events: none; }
 
 /* Evidenziazioni e click */
 .hl { pointer-events: none; stroke-width: 2.2; }
@@ -100,6 +99,9 @@ body {
 .card-title { font: 700 19px 'Rajdhani', sans-serif; letter-spacing: 0.08em; fill: #1d1b17; }
 .card-stats { font: 700 14px 'JetBrains Mono', monospace; fill: #3a372f; }
 .card-text { font: 500 15px/1.2 'Rajdhani', sans-serif; color: #3a372f; }
+.intel-badge { pointer-events: none; }
+.intel-badge rect { fill: #efe7d2; stroke: #1d1b17; stroke-width: 1.2; }
+.intel-badge text { font: 700 12px 'JetBrains Mono', monospace; fill: #1d1b17; text-anchor: middle; }
 
 /* ---- Unità */
 .token { pointer-events: none; transition: transform 0.45s cubic-bezier(0.5, 0, 0.2, 1), filter 0.3s; }

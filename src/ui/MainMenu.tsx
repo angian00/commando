@@ -22,7 +22,8 @@ export function MainMenu({ onStart, onRules }: { onStart: () => void; onRules: (
         <ul className="briefing">
           <li><b>Obiettivo</b>: elimina il Comandante nemico o conquista la sua Radio.</li>
           <li><b>3 Punti Comando</b> per turno: ogni unità muove, attacca o usa la sua abilità.</li>
-          <li><b>Unità coperte</b>: le scopri combattendo, coi sensori dei Droni o nella luce dei fari.</li>
+          <li><b>Unità coperte</b>: le scopri combattendo, coi sensori dei Droni o nella luce dei fari. Da come si muovono puoi dedurre cosa sono.</li>
+          <li><b>Rovine</b>: chi vi difende ha +1 di forza. Le Rocce non si attraversano.</li>
           <li><b>I fari delle basi</b> ruotano a ogni turno e illuminano fino a 4 caselle: avvicinarsi alla Radio nemica ha un prezzo.</li>
         </ul>
 

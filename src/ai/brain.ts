@@ -2,13 +2,11 @@
 // (posizioni, tipi rivelati o illuminati, unità cadute) e ciò che ne deduce.
 import type { Action, Coord, GameState, Player, Unit, UnitType } from '../engine/types';
 import { opponent } from '../engine/types';
-import { RAILGUN_SHOT_STRENGTH, UNIT_DEFS } from '../engine/units';
-import { getLegalActions, getUnit, resolveCombat, unitAt } from '../engine/rules';
-import { visibleType } from '../engine/view';
-import { distance, neighbors, sameCoord } from '../engine/hex';
+import { DRONE_SENSOR_RANGE, RAILGUN_SHOT_STRENGTH, UNIT_DEFS } from '../engine/units';
+import { defenseStrength, getLegalActions, getUnit, resolveCombat, unitAt } from '../engine/rules';
+import { distance, sameCoord } from '../engine/hex';
 import { isJammed, litBy } from '../engine/beacon';
-
-const ALL_TYPES = Object.keys(UNIT_DEFS) as UnitType[];
+import { Intel, type Distribution } from './intel';
 
 /** Valore materiale delle unità; il Comandante vale la partita. */
 const VALUE: Record<UnitType, number> = {
@@ -22,23 +20,17 @@ const AGGRESSION: Record<UnitType, number> = {
 
 const WIN = 100_000;
 
-interface Track {
-  pos: Coord;
-  known: UnitType | null;
-  candidates: Set<UnitType>;
-}
-
-export type Distribution = Map<UnitType, number>;
-
 export class AiBrain {
-  private tracks = new Map<string, Track>();
+  private intel: Intel;
 
   constructor(
     readonly me: Player,
     private rnd: () => number = Math.random,
     /** `defense: false` riproduce l'AI precedente: serve solo per i confronti nei test. */
     private opts: { defense?: boolean } = {},
-  ) {}
+  ) {
+    this.intel = new Intel(me);
+  }
 
   private get defense(): boolean {
     return this.opts.defense ?? true;
@@ -55,41 +47,14 @@ export class AiBrain {
 
   // ---------------------------------------------------------------- osservazione
 
-  /** Aggiorna la memoria confrontando lo stato visibile con quello precedente. */
+  /** Aggiorna la memoria osservativa (vedi Intel). */
   observe(s: GameState): void {
-    for (const u of s.units) {
-      if (u.owner !== this.enemy) continue;
-      let t = this.tracks.get(u.id);
-      if (!t) {
-        t = { pos: u.pos, known: null, candidates: new Set(ALL_TYPES) };
-        this.tracks.set(u.id, t);
-      }
-      const d = distance(t.pos, u.pos);
-      if (d > 0) {
-        // Ha percorso almeno d caselle: esclude i tipi più lenti (e le Mine, che non si muovono).
-        t.candidates = new Set([...t.candidates].filter((ty) => UNIT_DEFS[ty].move >= d));
-        t.pos = u.pos;
-      }
-      const seen = visibleType(s, u, this.me);
-      if (seen) t.known = seen;
-      if (t.known) t.candidates = new Set([t.known]);
-    }
-    for (const id of [...this.tracks.keys()]) if (!s.units.some((u) => u.id === id)) this.tracks.delete(id);
+    this.intel.observe(s);
   }
 
   /** Distribuzione di probabilità sul tipo di un'unità nemica. */
   distribution(s: GameState, id: string): Distribution {
-    const t = this.tracks.get(id);
-    if (t?.known) return new Map([[t.known, 1]]);
-    // Quante unità di ogni tipo devono ancora comparire tra quelle sconosciute.
-    const left = new Map(ALL_TYPES.map((ty) => [ty, UNIT_DEFS[ty].count]));
-    for (const f of s.fallen) if (f.owner === this.enemy) left.set(f.type, (left.get(f.type) ?? 0) - 1);
-    for (const tr of this.tracks.values()) if (tr.known) left.set(tr.known, (left.get(tr.known) ?? 0) - 1);
-    const cands = t ? [...t.candidates] : ALL_TYPES;
-    let weights = cands.map((ty) => Math.max(0, left.get(ty) ?? 0));
-    if (weights.every((w) => w === 0)) weights = cands.map(() => 1);
-    const sum = weights.reduce((a, b) => a + b, 0);
-    return new Map(cands.map((ty, i) => [ty, weights[i] / sum]));
+    return this.intel.distribution(s, id);
   }
 
   // ---------------------------------------------------------------- scelta
@@ -128,7 +93,7 @@ export class AiBrain {
       for (const [ty, pr] of this.distribution(s, e.id)) {
         const def = UNIT_DEFS[ty];
         if (!def.canAttack || def.move < d) continue;
-        if (resolveCombat(this.fake(ty, this.enemy, e.pos), u).defenderDies) p += pr;
+        if (resolveCombat(this.fake(ty, this.enemy, e.pos), { ...u, pos: c }).defenderDies) p += pr; // in `c`, con l'eventuale copertura
       }
       risk = Math.max(risk, p); // conta la minaccia peggiore, non la somma
     }
@@ -170,12 +135,11 @@ export class AiBrain {
       v += 2.2 * Math.min(pressure, 3);
     }
 
-    // Il Drone rivela i nemici adiacenti: vale la pena portarlo vicino a quelli ancora sconosciuti.
+    // Il Drone rivela i nemici entro il raggio dei sensori: vale la pena avvicinarlo a quelli sconosciuti.
     if (u.type === 'drone') {
-      const unknown = neighbors(c).filter((n) => {
-        const e = unitAt(s, n);
-        return e && e.owner === this.enemy && !this.tracks.get(e.id)?.known;
-      }).length;
+      const unknown = s.units.filter(
+        (e) => e.owner === this.enemy && !this.intel.known(e.id) && distance(e.pos, c) <= DRONE_SENSOR_RANGE,
+      ).length;
       v += 1.5 * unknown;
     }
 
@@ -192,7 +156,7 @@ export class AiBrain {
       const target = unitAt(s, a.target)!;
       let ev = 1; // anche solo rivelare il bersaglio è utile
       for (const [ty, p] of this.distribution(s, target.id)) {
-        const st = UNIT_DEFS[ty].strength;
+        const st = defenseStrength(this.fake(ty, this.enemy, target.pos));
         if (st !== null && RAILGUN_SHOT_STRENGTH > st) ev += p * (ty === 'commander' ? WIN : VALUE[ty]);
       }
       return ev - 0.5;

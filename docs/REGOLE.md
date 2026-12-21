@@ -20,12 +20,14 @@ Perdi anche se, nel tuo turno, non hai più nessuna azione possibile.
 
 - Il tavoliere è esagonale, 15 × 10 caselle. Ogni giocatore schiera le unità nelle **3 file più vicine** a sé.
 - **Rocce**: nessuno può entrarci, e bloccano la linea di tiro del Railgun.
-- **Rovine**: ci si può entrare, ma bloccano la linea di tiro del Railgun.
+- **Rovine**: ci si può entrare e danno **copertura**: chi difende da dentro le Rovine ha **+1 di Forza** (anche contro il tiro del Railgun). Bloccano la linea di tiro del Railgun.
 - La tua **Radio** sta nella tua ultima fila ed è segnata da un bersaglio del tuo colore. È visibile a tutti, non si muove e non può essere distrutta. Le tue unità non possono entrarci.
 
 ## 3. Le unità
 
 All'inizio della partita tutte le unità sono **coperte**: l'avversario vede la posizione, ma non il tipo.
+
+Il gioco ti aiuta a dedurre: su ogni unità nemica coperta di cui hai qualche indizio compare un'etichetta (es. **3?**) con il numero di tipi ancora possibili, ricavati dal passo più lungo che le hai visto fare e dalle unità già scoperte. Passando il mouse vedi i tipi con le probabilità; **!** vuol dire che il tipo è certo. È la stessa informazione che usa l'AI, che non bara.
 
 | Unità | Quante | Forza | Movimento | Abilità |
 |---|---|---|---|---|
@@ -33,7 +35,7 @@ All'inizio della partita tutte le unità sono **coperte**: l'avversario vede la 
 | ⬢ **Titano** (mech) | 1 | 6 | 1 | È l'unità più forte. |
 | ▲ **Esotruppa** | 2 | 4 | 2 | — |
 | ⌖ **Railgun** | 1 | 2 | 1 | **Tiro** a distanza 2–3 in linea retta, con forza 5. Quando spara si rivela. |
-| ◈ **Drone** | 2 | 1 | 3 | **Sensori**: rivela automaticamente i nemici nelle caselle adiacenti. |
+| ◈ **Drone** | 2 | 1 | 3 | **Sensori**: rivela automaticamente i nemici entro 2 caselle. |
 | ⌁ **Hacker** | 1 | 2 | 2 | Disinnesca le Mine. **Disturbo**: a 2 caselle o meno dalla Radio nemica ne spegne il faro. |
 | ✕ **Mina** | 2 | — | 0 | Distrugge chi la attacca, tranne l'Hacker. |
 | ◌ **Ologramma** | 2 | 0 | 2 | È un'esca: se viene attaccato svanisce. Non può attaccare. |
@@ -55,6 +57,7 @@ Poi premi **Fine turno**.
 - **Parità**: vengono distrutte tutte e due.
 - **Mina**: l'attaccante viene distrutto, a meno che non sia l'Hacker, che invece disinnesca la Mina.
 - **Ologramma**: svanisce, l'attaccante occupa la casella e **resta coperto**.
+- **Copertura**: chi difende da dentro le Rovine ha +1 di Forza. Ad esempio un'Esotruppa (4) nelle Rovine respinge un'altra Esotruppa e resiste al Railgun.
 - **Tiro del Railgun**: se la forza 5 supera quella del bersaglio, il bersaglio viene distrutto. In caso contrario non succede nulla, ma il bersaglio viene comunque rivelato.
 
 Un'unità rivelata resta rivelata fino alla fine della partita.
@@ -67,7 +70,7 @@ Ogni Radio ha un **faro** che illumina un **cono di 60°** fino a **4 caselle** 
 - Un **Hacker** nemico a 2 caselle o meno dalla Radio spegne il faro.
 - Le tue unità che il nemico vede in un dato momento sono segnate da un **occhio** rosso.
 - A ogni turno, tuo e dell'avversario, i fari **ruotano** da soli di un settore: sinistra, centro, destra, centro, sinistra…
-- Le caselle tratteggiate mostrano dove punterà ogni faro al turno successivo, così puoi scegliere il momento giusto per avvicinarti alla Radio nemica.
+- La rotazione è regolare (sinistra, centro, destra, centro…): osservandola puoi prevedere dove punterà al turno successivo e scegliere il momento giusto per avvicinarti alla Radio nemica.
 
 ## 7. Prima della partita
 
@@ -80,4 +83,6 @@ Lo schieramento è automatico e uguale per i due giocatori: Mine accanto alla Ra
 - Muovere un'unità per tante caselle rivela molto: le Mine non si muovono mai e solo i Droni fanno 3 passi.
 - Proteggi la Radio: un Hacker nemico che ci arriva vicino spegne il tuo faro e apre la strada ai suoi compagni.
 - Un Ologramma che avanza con decisione sembra un Titano. Approfittane.
+- Il Drone è fragile (Forza 1): usalo da lontano, i sensori arrivano a 2 caselle.
+- Le Rovine sono ottimi presidi: un'Esotruppa lì dentro tiene testa a un'altra Esotruppa.
 - Tieni d'occhio i fari: non far passare il Comandante nella luce del faro nemico, e attacca la Radio quando guarda altrove.

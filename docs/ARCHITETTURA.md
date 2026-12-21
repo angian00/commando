@@ -90,14 +90,16 @@ Si sviluppa per livelli, così da avere sempre qualcosa che funziona:
 
 1. **Casuale** (scheletro attuale): azioni legali casuali.
 2. **Euristica greedy**: ogni azione legale riceve un punteggio da una funzione di valutazione: materiale, minaccia al Comandante, distanza dalla Radio nemica, unità esposte, rischio di colpire una Mina.
-3. **Belief tracking** (`belief.ts`): per ogni unità nemica coperta l'AI tiene una distribuzione sui tipi possibili, vincolata alle quantità note. Si aggiorna con quello che osserva:
+3. **Belief tracking** (`ai/intel.ts`, condiviso con l'interfaccia del giocatore): per ogni unità nemica coperta l'AI tiene una distribuzione sui tipi possibili, vincolata alle quantità note. Si aggiorna con quello che osserva:
    - l'unità si è mossa → non è una Mina;
    - ha fatto 3 passi → è un Drone;
    - ha attaccato → non è un Ologramma;
-   - c'è stato un combattimento, l'unità è finita accanto a un Drone, oppure l'unità è passata nella luce di un faro → il tipo è certo, e l'AI continua a tracciarlo anche quando torna al buio.
+   - c'è stato un combattimento, l'unità è finita entro 2 caselle da un Drone, oppure l'unità è passata nella luce di un faro → il tipo è certo, e l'AI continua a tracciarlo anche quando torna al buio.
 4. **Determinizzazione** (se avanza tempo): l'AI campiona N assegnazioni plausibili dei tipi nascosti, valuta le sequenze di azioni del turno su ciascuna e sceglie quella con il punteggio medio più alto (ISMCTS leggero). Il calcolo gira in un Web Worker per non bloccare la UI.
 
-**Elemento da mostrare in demo**: un pannello "Intel" mostra, sulle unità del giocatore, le probabilità stimate dall'AI ("Rosso pensa: 62% Titano"). Si attiva con un toggle.
+**Deduzioni per il giocatore**: la stessa classe `Intel` gira anche per il Blu. Sulle unità nemiche coperte compare un'etichetta con il numero di tipi ancora possibili, e il riquadro al passaggio del mouse ne mostra le probabilità.
+
+**Idea per la demo** (non ancora fatta): un pannello che mostra, sulle unità del giocatore, le probabilità stimate dall'AI ("Rosso pensa: 62% Titano").
 
 ## 7. UI
 

@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { createGame } from './setup';
-import { applyAction, getLegalActions, resolveCombat } from './rules';
+import { applyAction, defenseStrength, getLegalActions, resolveCombat } from './rules';
 import { AiBrain, randomAction } from '../ai/brain';
 import { mulberry32 } from './rng';
 import type { Unit } from './types';
-import { distance, neighbors } from './hex';
+import { distance, neighbors, sameCoord } from './hex';
+import { Intel } from '../ai/intel';
 import { BEACON_RANGE, inBeam, isJammed, nextBeacon, revealedByBeacon } from './beacon';
 import { visibleType } from './view';
+import { soundsFor } from '../ui/sound';
 
 const unit = (type: Unit['type'], owner: Unit['owner'] = 'blue'): Unit => ({
   id: type, owner, type, pos: { col: 0, row: 0 }, revealed: false, acted: false,
@@ -75,13 +77,13 @@ describe('luce e disturbo', () => {
 });
 
 describe('sensori del Drone', () => {
-  it('rivelano un nemico che finisce accanto al Drone', () => {
+  it('rivelano un nemico che arriva a 2 caselle dal Drone', () => {
     let s = createGame(5);
     const drone = s.units.find((u) => u.owner === 'blue' && u.type === 'drone')!;
     const enemy = s.units.find((u) => u.owner === 'red' && u.type === 'trooper')!;
-    // Mette il nemico a due caselle dal Drone, poi muove il Drone accanto a lui.
+    // Mette il nemico a 3 caselle dal Drone, poi avvicina il Drone di una casella.
     drone.pos = { col: 7, row: 6 };
-    enemy.pos = { col: 7, row: 4 };
+    enemy.pos = { col: 7, row: 3 };
     s.units = s.units.filter((u) => u === drone || u === enemy || u.type === 'commander');
     expect(enemy.revealed).toBe(false);
     s = applyAction(s, { kind: 'move', unitId: drone.id, to: { col: 7, row: 5 } });
@@ -99,6 +101,12 @@ describe('combattimento', () => {
   it("la Mina distrugge tutti tranne l'Hacker", () => {
     expect(resolveCombat(unit('titan'), unit('mine', 'red')).attackerDies).toBe(true);
     expect(resolveCombat(unit('hacker'), unit('mine', 'red')).defenderDies).toBe(true);
+  });
+  it('le Rovine danno +1 a chi difende', () => {
+    const inRuins = { ...unit('trooper', 'red'), pos: { col: 7, row: 4 } }; // 7,4 sono Rovine
+    expect(resolveCombat(unit('trooper'), inRuins)).toMatchObject({ attackerDies: true, defenderDies: false });
+    expect(defenseStrength(inRuins)).toBe(5);
+    expect(defenseStrength(unit('trooper', 'red'))).toBe(4);
   });
   it("l'Ologramma svanisce senza rivelare l'attaccante", () => {
     expect(resolveCombat(unit('drone'), unit('hologram', 'red'))).toEqual({ attackerDies: false, defenderDies: true, revealAttacker: false });
@@ -149,5 +157,38 @@ describe('partita', () => {
     }
     console.log(`AI contro casuale: ${wins}/${N} vittorie`);
     expect(wins / N).toBeGreaterThanOrEqual(0.8);
+  });
+});
+
+describe('effetti sonori', () => {
+  it('spostamento semplice: un solo suono di mossa', () => {
+    const s = createGame(3);
+    const a = getLegalActions(s).find(
+      (x) => x.kind === 'move' && !s.units.some((u) => u.pos.col === x.to.col && u.pos.row === x.to.row),
+    )!;
+    const next = applyAction(s, a);
+    expect(soundsFor(s, next, a, 'blue')[0]).toBe('move');
+  });
+  it('fine partita: solo vittoria o sconfitta', () => {
+    const s = createGame(3);
+    const over = { ...s, phase: 'over' as const, winner: 'blue' as const };
+    expect(soundsFor(s, over, { kind: 'endTurn' }, 'blue')).toEqual(['victory']);
+    expect(soundsFor(s, over, { kind: 'endTurn' }, 'red')).toEqual(['defeat']);
+  });
+});
+
+describe('deduzioni (Intel)', () => {
+  it('un passo di 3 caselle rivela un Drone', () => {
+    let s = createGame(5);
+    const intel = new Intel('red');
+    intel.observe(s);
+    const drone = s.units.find((u) => u.owner === 'blue' && u.type === 'drone')!;
+    const to = getLegalActions(s).find(
+      (a) => a.kind === 'move' && a.unitId === drone.id && distance(a.to, drone.pos) === 3 && !s.units.some((u) => sameCoord(u.pos, a.to)),
+    );
+    if (!to) return; // schieramento senza spazio: niente da verificare
+    s = applyAction(s, to);
+    intel.observe(s);
+    expect([...intel.distribution(s, drone.id).keys()]).toEqual(['drone']);
   });
 });

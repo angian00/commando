@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { Player, UnitType } from '../engine/types';
-import { COMMAND_POINTS, FIRST_TURN_POINTS, RAILGUN_SHOT_STRENGTH, UNIT_DEFS } from '../engine/units';
+import { COMMAND_POINTS, COVER_BONUS, DRONE_SENSOR_RANGE, FIRST_TURN_POINTS, RAILGUN_SHOT_STRENGTH, UNIT_DEFS } from '../engine/units';
 import { COLS, ROWS } from '../engine/map';
 import { BEACON_RANGE, JAM_RANGE } from '../engine/beacon';
 import { TokenDefs, UnitToken } from './UnitToken';
@@ -90,9 +90,10 @@ export function RulesModal({ onClose }: { onClose: () => void }) {
             <MiniToken type="titan" owner="red" />
             <ExposedSample />
             <p>
-              Le unità nemiche sono <b>coperte</b>. Diventano visibili per sempre quando combattono, sparano o finiscono
-              accanto a un tuo Drone, e per il tempo in cui restano nella luce di un faro. Le tue unità che il nemico vede in quel
-              momento hanno l'<b>occhio</b> rosso.
+              Le unità nemiche sono <b>coperte</b>. Diventano visibili per sempre quando combattono, sparano o arrivano
+              a {DRONE_SENSOR_RANGE} caselle da un tuo Drone, e per il tempo in cui restano nella luce di un faro. Le tue unità
+              che il nemico vede in quel momento hanno l'<b>occhio</b> rosso. Sulle unità nemiche coperte un'etichetta
+              come <b>3?</b> dice quanti tipi restano possibili in base a come si sono mosse: passa il mouse per i dettagli.
             </p>
           </div>
         </section>
@@ -104,6 +105,7 @@ export function RulesModal({ onClose }: { onClose: () => void }) {
             <li><b>Parità</b>: vengono distrutte entrambe le unità.</li>
             <li><b>Mina</b>: distrugge chi la attacca, tranne l'Hacker, che la disinnesca.</li>
             <li><b>Ologramma</b>: svanisce, e l'attaccante resta coperto.</li>
+            <li><b>Rovine</b>: chi difende da dentro le Rovine ha <b>+{COVER_BONUS}</b> di forza, anche contro il Railgun.</li>
           </ul>
         </section>
 
@@ -112,7 +114,7 @@ export function RulesModal({ onClose }: { onClose: () => void }) {
           <p>
             Ogni Radio ha un faro che illumina un cono di 60° fino a <b>{BEACON_RANGE} caselle</b> e rivela le unità
             <b> nemiche</b> che ci finiscono dentro, finché restano nella luce. A ogni turno i fari ruotano da soli:
-            sinistra, centro, destra, centro… Le caselle tratteggiate mostrano dove punteranno al turno successivo. Un{' '}
+            sinistra, centro, destra, centro… La rotazione è prevedibile: guarda da che parte va. Un{' '}
             <b>Hacker</b> nemico a {JAM_RANGE} caselle o meno dalla Radio spegne il faro.
           </p>
         </section>
@@ -121,7 +123,7 @@ export function RulesModal({ onClose }: { onClose: () => void }) {
           <h2>6 · Terreno</h2>
           <ul>
             <li><b>Rocce</b>: non si attraversano e bloccano il tiro.</li>
-            <li><b>Rovine</b>: si attraversano, ma bloccano il tiro.</li>
+            <li><b>Rovine</b>: si attraversano e danno <b>copertura</b> (+{COVER_BONUS} in difesa), ma bloccano il tiro.</li>
             <li>Tavoliere di {COLS} × {ROWS} caselle; ognuno schiera nelle 3 file più vicine a sé.</li>
           </ul>
         </section>
@@ -155,7 +157,7 @@ export function RulesModal({ onClose }: { onClose: () => void }) {
           <p>
             Clicca una tua unità, poi una casella evidenziata: <span className="hl-sample move" /> movimento,{' '}
             <span className="hl-sample attack" /> attacco, <span className="hl-sample shoot" /> tiro. Passa il mouse su
-            un'unità visibile per vederne la scheda.
+            un'unità per vederne la scheda (o cosa se ne può dedurre), e sulle Rocce e le Rovine per ricordarne l'effetto.
           </p>
         </section>
       </article>

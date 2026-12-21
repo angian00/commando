@@ -4,16 +4,19 @@ import { createGame } from './engine/setup';
 import { applyAction, getLegalActions, moveTargets, shootTargets, unitAt } from './engine/rules';
 import { sameCoord } from './engine/hex';
 import { AiBrain } from './ai/brain';
+import { Intel } from './ai/intel';
 import { Board } from './ui/Board';
 import { SidePanel } from './ui/SidePanel';
 import { MainMenu } from './ui/MainMenu';
 import { RulesModal } from './ui/Rules';
 import { TOKEN_VARIANTS, type TokenVariant } from './ui/UnitToken';
 import { RADIO_VARIANTS, type RadioVariant } from './ui/RadioMarker';
+import { isMuted, play, setMuted, soundsFor } from './ui/sound';
 
 const HUMAN = 'blue';
 const AI_DELAY_MS = 1300; // pausa tra le azioni dell'AI, per seguirle a occhio
 const AUTO_END_DELAY_MS = 900; // pausa per vedere l'esito dell'ultima azione
+const SECOND_SOUND_DELAY_MS = 280; // il suono delle conseguenze segue quello dell'azione
 
 // Varianti grafiche scelte da URL (?tokens=v2&radio=p3), utili per confrontare i provini.
 const params = new URLSearchParams(window.location.search);
@@ -30,27 +33,48 @@ export default function App() {
   const [lastMove, setLastMove] = useState<{ from: Coord; to: Coord; id: number } | null>(null);
   const rules = showRules && <RulesModal onClose={() => setShowRules(false)} />;
 
+  const [muted, setMutedState] = useState(isMuted());
+  const toggleMute = () => {
+    setMuted(!muted);
+    setMutedState(!muted);
+  };
+
+  // Stato corrente anche per i timer dell'AI, che lo leggono dopo una pausa.
+  const gameRef = useRef(game);
+  gameRef.current = game;
+
   const dispatch = (a: Action) => {
-    setGame((s) => {
-      if (!s) return s;
-      try {
-        return applyAction(s, a);
-      } catch (e) {
-        console.warn((e as Error).message); // azione non valida: lo stato non cambia
-        return s;
-      }
-    });
+    const s = gameRef.current;
+    if (!s) return;
+    let next: GameState;
+    try {
+      next = applyAction(s, a);
+    } catch (e) {
+      console.warn((e as Error).message); // azione non valida: lo stato non cambia
+      return;
+    }
+    gameRef.current = next;
+    setGame(next);
     setSelectedId(null);
+    const soft = s.current !== HUMAN; // le mosse dell'AI suonano attenuate
+    soundsFor(s, next, a, HUMAN).forEach((sfx, i) =>
+      i === 0 ? play(sfx, soft) : setTimeout(() => play(sfx), SECOND_SOUND_DELAY_MS),
+    );
   };
 
   // L'AI osserva ogni stato della partita, anche durante il turno del giocatore.
+  // Il giocatore ha la stessa memoria dell'AI: le deduzioni compaiono sulla mappa.
   const brain = useRef(new AiBrain('red'));
+  const intel = useRef(new Intel(HUMAN));
   useEffect(() => {
-    if (game) brain.current.observe(game);
+    if (!game) return;
+    brain.current.observe(game);
   }, [game]);
+  if (game) intel.current.observe(game); // prima del render, così gli indizi sono subito aggiornati
 
   const newGame = () => {
     brain.current = new AiBrain('red');
+    intel.current = new Intel(HUMAN);
     setLastMove(null);
     setGame(createGame());
     setSelectedId(null);
@@ -104,7 +128,9 @@ export default function App() {
         return dispatch({ kind: 'shoot', unitId: selected.id, target: c });
     }
     const u = unitAt(game, c);
-    setSelectedId(u && u.owner === HUMAN ? u.id : null);
+    const id = u && u.owner === HUMAN ? u.id : null;
+    if (id && id !== selectedId) play('select');
+    setSelectedId(id);
   };
 
   return (
@@ -113,6 +139,9 @@ export default function App() {
         <h1 className="stencil">COMMANDO</h1>
         <span className="subtitle">Settore 2087</span>
         <button className="link" onClick={() => setShowRules(true)}>Regole</button>
+        <button className="link" onClick={toggleMute} title="Effetti sonori">
+          {muted ? 'Audio: off' : 'Audio: on'}
+        </button>
         <label className="debug">
           <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> debug: mostra tutto
         </label>
@@ -130,6 +159,7 @@ export default function App() {
           tokenVariant={TOKEN_VARIANT}
           radioVariant={RADIO_VARIANT}
           lastMove={lastMove}
+          intel={intel.current}
         />
         <SidePanel
           game={game}

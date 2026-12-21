@@ -1,7 +1,7 @@
 // Regole: azioni legali, applicazione delle azioni, combattimento, fari, vittoria.
 import type { Action, Coord, GameState, Player, Unit } from './types';
 import { opponent } from './types';
-import { UNIT_DEFS, RAILGUN_SHOT_STRENGTH, COMMAND_POINTS, MAX_ROUNDS } from './units';
+import { UNIT_DEFS, RAILGUN_SHOT_STRENGTH, COMMAND_POINTS, MAX_ROUNDS, COVER_BONUS, DRONE_SENSOR_RANGE } from './units';
 import { inBounds, terrainAt } from './map';
 import { nextBeacon } from './beacon';
 import { distance, neighbors, sameCoord, straightLineBetween } from './hex';
@@ -79,16 +79,23 @@ export function shootTargets(s: GameState, u: Unit): Coord[] {
     .map((t) => t.pos);
 }
 
+/** Forza in difesa di un'unità: le Rovine danno copertura. `null` per la Mina, che non combatte. */
+export function defenseStrength(u: Unit): number | null {
+  const base = UNIT_DEFS[u.type].strength;
+  if (base === null) return null;
+  return base + (terrainAt(u.pos) === 'ruins' ? COVER_BONUS : 0);
+}
+
 /**
- * Sensori dei Droni: ogni unità nemica adiacente a un Drone viene rivelata per sempre.
+ * Sensori dei Droni: ogni unità nemica entro DRONE_SENSOR_RANGE da un Drone viene rivelata per sempre.
  * Si applica dopo ogni azione, quindi vale sia se il Drone si avvicina sia se è il nemico ad avvicinarsi.
  */
 function droneSensors(s: GameState): void {
   for (const d of s.units) {
     if (d.type !== 'drone') continue;
-    const found = neighbors(d.pos)
-      .map((c) => unitAt(s, c))
-      .filter((t): t is Unit => !!t && t.owner !== d.owner && !t.revealed);
+    const found = s.units.filter(
+      (t) => t.owner !== d.owner && !t.revealed && distance(t.pos, d.pos) <= DRONE_SENSOR_RANGE,
+    );
     if (found.length === 0) continue;
     found.forEach((t) => (t.revealed = true));
     s.log.push({
@@ -129,7 +136,7 @@ export function resolveCombat(att: Unit, def: Unit): CombatResult {
   }
   if (def.type === 'hologram') return { attackerDies: false, defenderDies: true, revealAttacker: false };
   const a = UNIT_DEFS[att.type].strength ?? 0;
-  const d = UNIT_DEFS[def.type].strength ?? 0;
+  const d = defenseStrength(def) ?? 0;
   return { attackerDies: a <= d, defenderDies: a >= d, revealAttacker: true };
 }
 
@@ -183,7 +190,7 @@ export function applyAction(prev: GameState, action: Action): GameState {
       const t = unitAt(s, action.target)!;
       u.revealed = true;
       t.revealed = true;
-      const ts = UNIT_DEFS[t.type].strength;
+      const ts = defenseStrength(t);
       const hit = ts !== null && RAILGUN_SHOT_STRENGTH > ts;
       log(s, `Il Railgun spara su ${UNIT_DEFS[t.type].name}: ${hit ? 'bersaglio distrutto' : 'nessun effetto'}.`);
       if (hit) removeUnit(s, t);

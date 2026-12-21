@@ -4,7 +4,8 @@ import { allCoords, COLS, ROWS, terrainAt } from '../engine/map';
 import { hexCorners, key, sameCoord, toPixel } from '../engine/hex';
 import { BEACON_RANGE, SECTOR_WIDTH_DEG, exposedToEnemy, isJammed, isLit, litBy, sectorCenterDeg } from '../engine/beacon';
 import { visibleType } from '../engine/view';
-import { UNIT_DEFS } from '../engine/units';
+import { COVER_BONUS, UNIT_DEFS } from '../engine/units';
+import type { Intel } from '../ai/intel';
 import { RadioMarker, type RadioVariant } from './RadioMarker';
 import { FACTION, TokenDefs, UnitToken, type TokenVariant } from './UnitToken';
 import { HEX, TERRAIN_DEFS, terrainSvg } from './terrainArt';
@@ -30,6 +31,8 @@ interface Props {
   radioVariant?: RadioVariant;
   /** Ultimo movimento dell'avversario, mostrato con una freccia che svanisce. */
   lastMove?: { from: Coord; to: Coord; id: number } | null;
+  /** Deduzioni del giocatore sulle unità nemiche coperte. */
+  intel?: Intel;
 }
 
 /** Cono di luce del faro di una base, con il proiettore; ruota con una transizione. */
@@ -69,9 +72,20 @@ function BeaconLight({ owner, game }: { owner: Player; game: GameState }) {
 const CARD_W = 290;
 const CARD_H = 84;
 
-/** Scheda con le statistiche dell'unità, sopra (o sotto, vicino al bordo) la casella. */
-function UnitCard({ x, y, owner, type }: { x: number; y: number; owner: Player; type: NonNullable<ReturnType<typeof visibleType>> }) {
-  const def = UNIT_DEFS[type];
+const TERRAIN_INFO = {
+  ruins: { title: 'ROVINE', text: `Copertura: chi difende qui ha +${COVER_BONUS} di forza. Bloccano il tiro del Railgun.` },
+  rock: { title: 'ROCCE', text: 'Impraticabili: non ci si entra, e bloccano il tiro del Railgun.' },
+} as const;
+
+interface CardInfo {
+  accent: string;
+  title: string;
+  stats?: string;
+  text: string;
+}
+
+/** Riquadro informativo sopra (o sotto, vicino al bordo) la casella: unità, deduzioni o terreno. */
+function InfoCard({ x, y, info }: { x: number; y: number; info: CardInfo }) {
   const above = y - SIZE - CARD_H - 8 > -SIZE - MARGIN_TOP;
   const left = Math.min(Math.max(x - CARD_W / 2, -W / 2), BOARD_W - W / 2 - CARD_W);
   const top = above ? y - SIZE * 0.85 - CARD_H : y + SIZE * 0.85;
@@ -79,20 +93,60 @@ function UnitCard({ x, y, owner, type }: { x: number; y: number; owner: Player; 
     <g className="unit-card" transform={`translate(${left},${top})`}>
       <rect x="2" y="3" width={CARD_W} height={CARD_H} rx="4" fill="rgba(0,0,0,0.45)" filter="url(#token-shadow)" />
       <rect width={CARD_W} height={CARD_H} rx="4" fill="#efe7d2" stroke="#1d1b17" strokeWidth="1.2" />
-      <rect width="8" height={CARD_H} rx="2" fill={FACTION[owner].main} />
-      <text x="20" y="25" className="card-title">{def.name.toUpperCase()}</text>
-      <text x={CARD_W - 14} y="25" textAnchor="end" className="card-stats">
-        FORZA {def.strength ?? '—'} · MOV {def.move}
-      </text>
+      <rect width="8" height={CARD_H} rx="2" fill={info.accent} />
+      <text x="20" y="25" className="card-title">{info.title}</text>
+      {info.stats && (
+        <text x={CARD_W - 14} y="25" textAnchor="end" className="card-stats">{info.stats}</text>
+      )}
       <line x1="20" y1="35" x2={CARD_W - 14} y2="35" stroke="#1d1b17" strokeOpacity="0.25" />
       <foreignObject x="20" y="40" width={CARD_W - 34} height={CARD_H - 44}>
-        <div className="card-text">{def.ability}</div>
+        <div className="card-text">{info.text}</div>
       </foreignObject>
     </g>
   );
 }
 
-export function Board({ game, viewer, showAll, selectedId, moves, attacks, shots, onCellClick, tokenVariant = 'v3', radioVariant = 'p2', lastMove = null }: Props) {
+const pct = (p: number) => `${Math.round(p * 100)}%`;
+
+/** Contenuto del riquadro per la casella `c`, oppure null se non c'è niente da dire. */
+function cardFor(c: Coord, game: GameState, viewer: Player, showAll: boolean, intel: Intel | undefined, selectedId: string | null): CardInfo | null {
+  const terrain = terrainAt(c);
+  const cover = terrain === 'ruins' ? ` In copertura nelle Rovine: +${COVER_BONUS} in difesa.` : '';
+  const u = game.units.find((x) => sameCoord(x.pos, c));
+  // Per l'unità selezionata la scheda è già nel pannello laterale: qui coprirebbe le caselle evidenziate.
+  if (u && u.id === selectedId) return null;
+  if (!u) return terrain === 'open' ? null : { accent: '#6b5a3a', ...TERRAIN_INFO[terrain] };
+
+  const type = showAll ? u.type : visibleType(game, u, viewer);
+  if (type) {
+    const def = UNIT_DEFS[type];
+    const bonus = cover && def.strength !== null ? `+${COVER_BONUS}` : '';
+    return {
+      accent: FACTION[u.owner].main,
+      title: def.name.toUpperCase(),
+      stats: `FORZA ${def.strength ?? '—'}${bonus} · MOV ${def.move}`,
+      text: def.ability + (bonus ? cover : ''),
+    };
+  }
+
+  // Unità nemica coperta: ciò che si può dedurre dai suoi movimenti e dalle unità già viste.
+  if (!intel) return null;
+  const dist = [...intel.distribution(game, u.id)].sort((a, b) => b[1] - a[1]);
+  const step = intel.maxStep(u.id);
+  const names = dist.map(([t, p]) => `${UNIT_DEFS[t].name} ${pct(p)}`);
+  const text =
+    dist.length === 1
+      ? `Dedotta dai movimenti e dalle unità già viste: ${UNIT_DEFS[dist[0][0]].name}.`
+      : `Possibili: ${names.slice(0, 4).join(' · ')}${names.length > 4 ? ` · altre ${names.length - 4}` : ''}.`;
+  return {
+    accent: FACTION[u.owner].main,
+    title: 'COPERTA',
+    stats: step > 0 ? `PASSO MAX ${step}` : 'MAI MOSSA',
+    text: text + cover,
+  };
+}
+
+export function Board({ game, viewer, showAll, selectedId, moves, attacks, shots, onCellClick, tokenVariant = 'v3', radioVariant = 'p2', lastMove = null, intel }: Props) {
   const has = (list: Coord[], c: Coord) => list.some((x) => sameCoord(x, c));
   const coords = allCoords();
   const vb = `${-W / 2 - MARGIN} ${-SIZE - MARGIN_TOP} ${BOARD_W + MARGIN * 2} ${BOARD_H + MARGIN_TOP + MARGIN}`;
@@ -102,10 +156,9 @@ export function Board({ game, viewer, showAll, selectedId, moves, attacks, shots
   // Il terreno è fisso: lo generiamo una volta sola.
   const terrain = useMemo(() => terrainSvg(BOUNDS, 'board-clip'), []);
 
-  // Scheda dell'unità sotto il mouse, solo se il suo tipo è visibile.
-  // Per l'unità selezionata la scheda è già nel pannello laterale: qui coprirebbe le caselle evidenziate.
-  const hovered = hover ? game.units.find((u) => sameCoord(u.pos, hover) && u.id !== selectedId) : undefined;
-  const hoveredType = hovered ? (showAll ? hovered.type : visibleType(game, hovered, viewer)) : null;
+  const card = hover ? cardFor(hover, game, viewer, showAll, intel, selectedId) : null;
+  // Quanti tipi restano possibili per un'unità nemica di cui non si sa nulla: oltre non c'è indizio.
+  const baseline = intel ? intel.distribution(game, '').size : 0;
 
   return (
     <svg className="board" viewBox={vb} preserveAspectRatio="xMidYMid meet" onMouseLeave={() => setHover(null)}>
@@ -143,10 +196,6 @@ export function Board({ game, viewer, showAll, selectedId, moves, attacks, shots
       {coords.filter((c) => isLit(game, c)).map((c) => {
         const { x, y } = toPixel(c, SIZE);
         return <polygon key={key(c)} points={hexCorners(x, y, SIZE)} fill="url(#lit-cell)" className="lit-cell" />;
-      })}
-      {coords.filter((c) => isLit(game, c, true) && !isLit(game, c)).map((c) => {
-        const { x, y } = toPixel(c, SIZE);
-        return <polygon key={key(c)} points={hexCorners(x, y, SIZE * 0.9)} className="next-lit" />;
       })}
 
       {/* Radio */}
@@ -198,7 +247,21 @@ export function Board({ game, viewer, showAll, selectedId, moves, attacks, shots
         );
       })}
 
-      {hovered && hoveredType && <UnitCard x={toPixel(hovered.pos, SIZE).x} y={toPixel(hovered.pos, SIZE).y} owner={hovered.owner} type={hoveredType} />}
+      {/* Indizi sulle unità nemiche coperte: quanti tipi restano possibili */}
+      {intel && !showAll && game.units.map((u) => {
+        if (u.owner === viewer || visibleType(game, u, viewer)) return null;
+        const n = intel.distribution(game, u.id).size;
+        if (n >= baseline) return null;
+        const { x, y } = toPixel(u.pos, SIZE);
+        return (
+          <g key={`intel-${u.id}`} transform={`translate(${x + SIZE * 0.42},${y + SIZE * 0.5})`} className="intel-badge">
+            <rect x="-13" y="-9" width="26" height="18" rx="9" />
+            <text y="0.5" dy="0.35em">{n === 1 ? '!' : `${n}?`}</text>
+          </g>
+        );
+      })}
+
+      {hover && card && <InfoCard x={toPixel(hover, SIZE).x} y={toPixel(hover, SIZE).y} info={card} />}
 
       {/* Livello dei click, sopra tutto */}
       {coords.map((c) => {
