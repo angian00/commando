@@ -15,7 +15,7 @@ function deployCells(player: Player): Coord[] {
 
 function deploy(player: Player, rnd: () => number): { units: Unit[]; radio: Coord } {
   // La Radio va nell'ultima fila, in una colonna centrale.
-  const radio: Coord = { col: 2 + Math.floor(rnd() * 5), row: BACK_ROW[player] };
+  const radio: Coord = { col: 3 + Math.floor(rnd() * (COLS - 6)), row: BACK_ROW[player] };
   const free = shuffle(deployCells(player).filter((c) => !sameCoord(c, radio)), rnd);
 
   const types: UnitType[] = [];

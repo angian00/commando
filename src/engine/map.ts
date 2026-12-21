@@ -1,18 +1,27 @@
-// Mappa fissa 9x10 con simmetria rotazionale di 180°.
+// Mappa fissa 15x10 con simmetria rotazionale di 180°: (col, row) ↔ (14 - col, 9 - row).
 import type { Coord, Player, Terrain } from './types';
 import { key } from './hex';
 
-export const COLS = 9;
+export const COLS = 15;
 export const ROWS = 10;
 
-const TERRAIN: Record<string, Terrain> = {
+const HALF: Record<string, Terrain> = {
   '1,4': 'rock',
-  '7,5': 'rock',
   '2,5': 'rock',
-  '6,4': 'rock',
+  '5,3': 'rock',
+  '3,6': 'rock',
+  '7,4': 'ruins',
   '4,4': 'ruins',
-  '4,5': 'ruins',
+  '9,3': 'ruins',
 };
+
+/** Completa la mappa con la casella simmetrica di ogni casella definita. */
+const TERRAIN: Record<string, Terrain> = Object.fromEntries(
+  Object.entries(HALF).flatMap(([k, t]) => {
+    const [c, r] = k.split(',').map(Number);
+    return [[k, t], [`${14 - c},${9 - r}`, t]];
+  }),
+);
 
 export const inBounds = (c: Coord): boolean =>
   c.col >= 0 && c.col < COLS && c.row >= 0 && c.row < ROWS;

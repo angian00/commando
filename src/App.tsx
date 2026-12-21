@@ -7,9 +7,18 @@ import { chooseAiAction } from './ai/aiPlayer';
 import { Board } from './ui/Board';
 import { SidePanel } from './ui/SidePanel';
 import { MainMenu } from './ui/MainMenu';
+import { TOKEN_VARIANTS, type TokenVariant } from './ui/UnitToken';
+import { RADIO_VARIANTS, type RadioVariant } from './ui/RadioMarker';
 
 const HUMAN = 'blue';
 const AI_DELAY_MS = 600;
+
+// Varianti grafiche scelte da URL (?tokens=v2&radio=p3), utili per confrontare i provini.
+const params = new URLSearchParams(window.location.search);
+const urlVariant = params.get('tokens') as TokenVariant | null;
+const urlRadio = params.get('radio') as RadioVariant | null;
+const RADIO_VARIANT: RadioVariant = urlRadio && RADIO_VARIANTS.includes(urlRadio) ? urlRadio : 'p2';
+const TOKEN_VARIANT: TokenVariant = urlVariant && TOKEN_VARIANTS.includes(urlVariant) ? urlVariant : 'v3';
 
 export default function App() {
   const [game, setGame] = useState<GameState | null>(null);
@@ -80,6 +89,8 @@ export default function App() {
           attacks={targets.attacks}
           shots={targets.shots}
           onCellClick={onCellClick}
+          tokenVariant={TOKEN_VARIANT}
+          radioVariant={RADIO_VARIANT}
         />
         <SidePanel
           game={game}

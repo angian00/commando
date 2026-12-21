@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<title>Provini — Terreno</title>
+<style>
+  body { margin: 0; padding: 24px 32px 48px; background: #262624; color: #e6e2d6; font-family: Georgia, 'Times New Roman', serif; }
+  h1 { font-weight: normal; letter-spacing: 0.04em; margin: 0 0 4px; }
+  .sub { color: #a7a294; margin: 0 0 20px; font-style: italic; }
+  .controls { display: flex; gap: 20px; margin-bottom: 20px; font-family: system-ui, sans-serif; font-size: 14px; color: #c9c4b6; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(560px, 1fr)); gap: 28px; }
+  .card { background: #1d1d1b; border: 1px solid #3a3934; padding: 16px 18px 18px; }
+  .card h2 { margin: 0 0 2px; font-weight: normal; font-size: 22px; }
+  .card h2 b { color: #d9a54a; font-weight: normal; margin-right: 6px; }
+  .card p { margin: 6px 0 0; color: #b9b4a6; font-size: 15px; line-height: 1.45; }
+  .card svg { width: 100%; height: auto; display: block; margin-top: 12px; background: #11110f; }
+  .legend { display: flex; gap: 16px; margin-top: 8px; font: 12px system-ui, sans-serif; color: #8f8a7d; }
+</style>
+</head>
+<body>
+<h1>Provini · Terreno</h1>
+<p class="sub">Quattro direzioni per un 2D tradizionale, simbolico ma quasi realistico. Stessa porzione di mappa per tutte: aperto, Rocce, Rovine, Radio.</p>
+<div class="controls">
+  <label><input type="checkbox" id="tokens" checked /> segnalini di prova (neutri, solo per valutare il contrasto)</label>
+</div>
+<div class="grid" id="grid"></div>
+
+<script>
+const S = 40, W = S * Math.sqrt(3), COLS = 7, ROWS = 4, PAD = 10;
+const TER = { '1,1': 'rock', '5,2': 'rock', '3,1': 'ruins', '3,2': 'ruins', '5,0': 'radio' };
+const TOKENS = { '2,2': 'blue', '4,0': 'red', '4,3': 'blue' };
+
+const cells = [];
+for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++)
+  cells.push({ c, r, x: W * (c + 0.5 * (r & 1)), y: 1.5 * S * r, t: TER[`${c},${r}`] || 'open' });
+
+function hash(c, r, salt) {
+  let h = (c * 374761393 + r * 668265263 + salt * 1442695041) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function corners(cx, cy, r) {
+  const p = [];
+  for (let i = 0; i < 6; i++) { const a = Math.PI / 180 * (60 * i - 30); p.push(`${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`); }
+  return p.join(' ');
+}
+/** Contorno irregolare (massi, macchie). */
+function blob(cx, cy, r, n, rnd, jag = 0.3) {
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = (Math.PI * 2 * i) / n + rnd() * 0.3;
+    const rr = r * (1 - jag + jag * rnd() * 2);
+    pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * 0.85]);
+  }
+  return pts;
+}
+const P = (pts, dx = 0, dy = 0) => pts.map(([x, y]) => `${(x + dx).toFixed(1)},${(y + dy).toFixed(1)}`).join(' ');
+/** Contorno arrotondato (curve quadratiche tra i punti medi). */
+function smooth(pts, dx = 0, dy = 0) {
+  const m = (a, b) => [(a[0] + b[0]) / 2 + dx, (a[1] + b[1]) / 2 + dy];
+  let d = `M${m(pts[pts.length - 1], pts[0]).map((v) => v.toFixed(1)).join(' ')}`;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i], q = m(p, pts[(i + 1) % pts.length]);
+    d += ` Q${(p[0] + dx).toFixed(1)} ${(p[1] + dy).toFixed(1)} ${q[0].toFixed(1)} ${q[1].toFixed(1)}`;
+  }
+  return d + 'Z';
+}
+const g = (x, y, inner) => `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})">${inner}</g>`;
+
+// ------------------------------------------------------------------ A · Wargame classico
+const A = {
+  id: 'A', name: 'Wargame classico',
+  desc: 'Colori piatti e tenui, simboli disegnati a tratto come nelle mappe dei wargame da tavolo anni \'70–\'80. Si legge benissimo e ha un sapore “da scatola”.',
+  defs: () => `
+    <pattern id="A-stip" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="1.2" cy="1.2" r="0.7" fill="#7a6544"/><circle cx="3.7" cy="3.7" r="0.5" fill="#7a6544"/></pattern>
+    <pattern id="A-hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="4" stroke="#8d8673" stroke-width="0.8"/></pattern>`,
+  ground(cell) {
+    const tones = ['#dcd8aa', '#d7d3a3', '#e0dcb1'];
+    let s = `<polygon points="${corners(0, 0, S)}" fill="${cell.t === 'rock' ? '#cdbb96' : tones[Math.floor(hash(cell.c, cell.r, 1) * 3)]}"/>`;
+    if (cell.t === 'open') {
+      const rnd = rng(cell.c * 31 + cell.r * 7 + 1);
+      for (let i = 0; i < 4; i++) { const x = (rnd() - 0.5) * 44, y = (rnd() - 0.5) * 36; s += `<path d="M${x - 2.5} ${y} q2.5 -4 5 0" fill="none" stroke="#8f9a5c" stroke-width="1"/>`; }
+    }
+    return s;
+  },
+  rock(cell) {
+    const rnd = rng(cell.c * 13 + cell.r);
+    let s = `<polygon points="${corners(0, 0, S)}" fill="url(#A-stip)"/>`;
+    for (const [cx, cy, r] of [[-7, -3, 15], [12, 10, 8]]) {
+      const pts = blob(cx, cy, r, 9, rnd);
+      s += `<polygon points="${P(pts)}" fill="#a89069" stroke="#4a3a24" stroke-width="1.3" stroke-linejoin="round"/>`;
+      for (const [x, y] of pts) {
+        const a = Math.atan2(y - cy, x - cx);
+        if (a > -0.3 && a < 2.2) s += `<line x1="${x}" y1="${y}" x2="${x + Math.cos(a) * 5}" y2="${y + Math.sin(a) * 5}" stroke="#4a3a24" stroke-width="1"/>`;
+      }
+    }
+    return s;
+  },
+  ruins() {
+    return `<rect x="-19" y="-13" width="34" height="24" fill="url(#A-hatch)"/>
+      <path d="M-19 -13 L-3 -13 M4 -13 L15 -13 L15 -3 M15 4 L15 11 L-4 11 M-11 11 L-19 11 L-19 -13" fill="none" stroke="#3b3a36" stroke-width="3.5" stroke-linecap="square"/>
+      <path d="M-19 -1 L-8 -1" stroke="#3b3a36" stroke-width="2.5"/>
+      <rect x="-1" y="-15" width="3" height="3" fill="#3b3a36"/><rect x="16" y="0" width="2.5" height="2.5" fill="#3b3a36"/><rect x="-8" y="13" width="2.5" height="2.5" fill="#3b3a36"/>`;
+  },
+  radio() {
+    return `<rect x="-15" y="-11" width="30" height="22" fill="#f3efd9" stroke="#222" stroke-width="1.5"/>
+      <rect x="-15" y="6" width="30" height="5" fill="#a8402a"/>
+      <path d="M0 4 L0 -7 M-6 -8 L0 -2 L6 -8" fill="none" stroke="#222" stroke-width="1.6"/>
+      <path d="M-9 -4 a10 10 0 0 1 0 -6 M9 -4 a10 10 0 0 0 0 -6" fill="none" stroke="#222" stroke-width="1"/>`;
+  },
+  overlay: () => '',
+  grid: { stroke: '#4b4632', width: 1 },
+};
+
+// ------------------------------------------------------------------ B · Carta topografica
+function contours(cx, cy, n, seed) {
+  let s = '';
+  for (let k = 1; k <= n; k++) {
+    let d = '';
+    for (let i = 0; i <= 72; i++) {
+      const a = (Math.PI * 2 * i) / 72;
+      const r = k * 15 * (1 + 0.13 * Math.sin(3 * a + k * 0.7 + seed) + 0.07 * Math.sin(5 * a + seed));
+      d += `${i ? 'L' : 'M'}${(cx + Math.cos(a) * r * 1.5).toFixed(1)} ${(cy + Math.sin(a) * r).toFixed(1)}`;
+    }
+    s += `<path d="${d}Z" fill="none" stroke="#b9834e" stroke-width="${k % 4 === 0 ? 1.3 : 0.6}" opacity="0.85"/>`;
+  }
+  return s;
+}
+const B = {
+  id: 'B', name: 'Carta topografica',
+  desc: 'Carta militare su fondo crema: curve di livello, vegetazione in verde chiaro, simboli cartografici, etichette in corsivo. Molto “comando operativo”, elegante e sobria.',
+  defs: () => `
+    <filter id="B-paper" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4"/><feColorMatrix type="saturate" values="0"/></filter>
+    <pattern id="B-hatch" width="3.5" height="3.5" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><line x1="0" y1="0" x2="0" y2="3.5" stroke="#8f846c" stroke-width="0.6"/></pattern>`,
+  ground(cell) {
+    let s = `<polygon points="${corners(0, 0, S)}" fill="#efe6cc"/>`;
+    if (cell.t === 'open' && hash(cell.c, cell.r, 5) < 0.4) {
+      const rnd = rng(cell.c * 17 + cell.r * 5);
+      s += `<path d="${smooth(blob((rnd() - 0.5) * 10, (rnd() - 0.5) * 10, 22, 8, rnd, 0.25))}" fill="#d6e2b2"/>`;
+      for (let i = 0; i < 4; i++) { const x = (rnd() - 0.5) * 28, y = (rnd() - 0.5) * 22; s += `<circle cx="${x}" cy="${y}" r="3" fill="none" stroke="#6b8a46" stroke-width="0.8"/><circle cx="${x}" cy="${y}" r="0.7" fill="#6b8a46"/>`; }
+    }
+    return s;
+  },
+  overlay: () => `${contours(W * 4.3, S * 2.2, 9, 1)}${contours(W * 0.6, S * 3.4, 4, 3)}
+    <rect x="${-W / 2}" y="${-S}" width="${W * (COLS + 0.5)}" height="${1.5 * S * (ROWS - 1) + 2 * S}" filter="url(#B-paper)" opacity="0.13" style="mix-blend-mode:multiply"/>`,
+  rock(cell) {
+    const rnd = rng(cell.c * 11 + cell.r * 3);
+    const pts = [[-22, 6], [-13, -5], [-5, 1], [4, -9], [13, -2], [22, -6]];
+    let s = `<path d="${smooth(blob(0, 2, 22, 9, rnd, 0.2))}" fill="url(#B-hatch)"/>`;
+    s += `<polyline points="${P(pts)}" fill="none" stroke="#3a2c20" stroke-width="1.5" stroke-linejoin="round"/>`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
+      const len = Math.hypot(x2 - x1, y2 - y1), nx = -(y2 - y1) / len, ny = (x2 - x1) / len;
+      for (let t = 0.15; t < 1; t += 3.5 / len) { const x = x1 + (x2 - x1) * t, y = y1 + (y2 - y1) * t; s += `<line x1="${x}" y1="${y}" x2="${x + nx * 5}" y2="${y + ny * 5}" stroke="#5a4632" stroke-width="0.7"/>`; }
+    }
+    return s;
+  },
+  ruins() {
+    return `<rect x="-18" y="-14" width="15" height="11" fill="none" stroke="#222" stroke-width="1.2" stroke-dasharray="6 3"/>
+      <rect x="1" y="-4" width="16" height="12" fill="none" stroke="#222" stroke-width="1.2" stroke-dasharray="4 3 9 3"/>
+      <rect x="-14" y="2" width="4" height="4" fill="#222"/><rect x="-2" y="-12" width="3" height="3" fill="#222"/>
+      <text x="0" y="22" text-anchor="middle" font-family="Georgia" font-style="italic" font-size="8" fill="#3a3326">rovine</text>`;
+  },
+  radio() {
+    return `<circle cx="0" cy="4" r="3.5" fill="#222"/><path d="M0 4 L0 -12 M-6 -7 L0 -12 L6 -7 M-4 -3 L0 -7 L4 -3" fill="none" stroke="#222" stroke-width="1.3"/>
+      <text x="0" y="19" text-anchor="middle" font-family="Georgia" font-size="7.5" letter-spacing="1" fill="#8a2e1c">RADIO</text>`;
+  },
+  grid: { stroke: '#8b7b5a', width: 0.7 },
+};
+
+// ------------------------------------------------------------------ C · Pittorico
+const STONE_FILTER = (id) => `<filter id="${id}" x="-10%" y="-10%" width="120%" height="120%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.22" numOctaves="3" seed="3" result="n"/>
+    <feColorMatrix in="n" type="saturate" values="0" result="g"/>
+    <feComponentTransfer in="g" result="c"><feFuncR type="linear" slope="0.5" intercept="0.62"/><feFuncG type="linear" slope="0.5" intercept="0.62"/><feFuncB type="linear" slope="0.5" intercept="0.62"/></feComponentTransfer>
+    <feComposite in="c" in2="SourceGraphic" operator="in" result="t"/>
+    <feBlend in="SourceGraphic" in2="t" mode="multiply"/></filter>`;
+const MOTTLE = (id, freq, seed, rgb, ch, k) => `<filter id="${id}" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="${freq}" numOctaves="4" seed="${seed}"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 ${rgb[0]}  0 0 0 0 ${rgb[1]}  0 0 0 0 ${rgb[2]}  ${ch === 'R' ? k : 0} ${ch === 'G' ? k : 0} 0 0 ${-k * 0.42}"/></filter>`;
+const boardRect = (attrs) => `<rect x="${-W / 2}" y="${-S}" width="${W * (COLS + 0.5)}" height="${1.5 * S * (ROWS - 1) + 2 * S}" ${attrs}/>`;
+
+function wall(points, top, side) {
+  return `<polygon points="${P(points, 2.8, 2.8)}" fill="${side}"/><polygon points="${P(points)}" fill="${top}" filter="url(#${top === '#d3c9b2' ? 'C' : 'D'}-stone)"/>`;
+}
+
+const C = {
+  id: 'C', name: 'Pittorico',
+  desc: 'Vista dall’alto “dipinta”: prato a chiazze, massi ombreggiati con luce da nord-ovest, rovine in pietra con muri in rilievo. Caldo e naturale, il più “quasi realistico”.',
+  defs: () => `${STONE_FILTER('C-stone')}
+    ${MOTTLE('C-dark', 0.03, 9, [0.2, 0.26, 0.09], 'R', 2.2)}
+    ${MOTTLE('C-light', 0.05, 21, [0.7, 0.68, 0.42], 'G', 1.6)}
+    <filter id="C-grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="5"/><feColorMatrix type="saturate" values="0"/></filter>
+    <filter id="C-blur"><feGaussianBlur stdDeviation="2"/></filter>
+    <radialGradient id="C-rock" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="#ece7da"/><stop offset="0.55" stop-color="#b3ad9f"/><stop offset="1" stop-color="#77726a"/></radialGradient>
+    <pattern id="C-tiles" width="9" height="9" patternUnits="userSpaceOnUse"><rect width="9" height="9" fill="#c4b99e"/><path d="M0 0 H9 M0 0 V9" stroke="#8e846d" stroke-width="0.8"/></pattern>
+    <radialGradient id="C-dish" cx="0.4" cy="0.35"><stop offset="0" stop-color="#f2f0ea"/><stop offset="1" stop-color="#9c9890"/></radialGradient>`,
+  ground(cell) {
+    const tones = ['#71803f', '#768444', '#6a793b'];
+    let s = `<polygon points="${corners(0, 0, S)}" fill="${cell.t === 'rock' ? '#857a55' : tones[Math.floor(hash(cell.c, cell.r, 2) * 3)]}"/>`;
+    const rnd = rng(cell.c * 29 + cell.r * 3);
+    for (let i = 0; i < 18; i++) {
+      const x = (rnd() - 0.5) * 56, y = (rnd() - 0.5) * 48, a = -Math.PI / 2 + (rnd() - 0.5) * 0.9, l = 2.5 + rnd() * 3;
+      s += `<line x1="${x}" y1="${y}" x2="${x + Math.cos(a) * l}" y2="${y + Math.sin(a) * l}" stroke="${rnd() < 0.5 ? '#4f5c27' : '#98a464'}" stroke-width="0.9" stroke-linecap="round" opacity="0.8"/>`;
+    }
+    return s;
+  },
+  overlay: () => `${boardRect('filter="url(#C-dark)" opacity="0.6"')}${boardRect('filter="url(#C-light)" opacity="0.35"')}${boardRect('filter="url(#C-grain)" opacity="0.18" style="mix-blend-mode:multiply"')}`,
+  rock(cell) {
+    const rnd = rng(cell.c * 7 + cell.r * 19);
+    let s = '';
+    const boulders = [[-6, -2, 15], [12, 9, 8], [-15, 12, 5], [14, -10, 4]].map(([x, y, r]) => blob(x, y, r, 8, rnd, 0.22));
+    for (const b of boulders) s += `<path d="${smooth(b, 4, 4)}" fill="rgba(20,18,10,0.55)" filter="url(#C-blur)"/>`;
+    for (const b of boulders) s += `<path d="${smooth(b)}" fill="url(#C-rock)" filter="url(#C-stone)"/>`;
+    for (let i = 0; i < 7; i++) s += `<circle cx="${(rnd() - 0.5) * 44}" cy="${(rnd() - 0.5) * 36}" r="${0.8 + rnd() * 1.2}" fill="#9d978a"/>`;
+    return s;
+  },
+  ruins(cell) {
+    const rnd = rng(cell.c * 3 + cell.r * 41);
+    let s = `<polygon points="-21,-17 18,-17 21,-6 19,14 -4,16 -9,12 -21,13" fill="url(#C-tiles)" filter="url(#C-stone)" opacity="0.95"/>`;
+    s += `<path d="M-5 -3 l6 5 l-2 6 M8 -12 l3 6" stroke="#5f5847" stroke-width="0.8" fill="none"/>`;
+    s += wall([[-22, -18], [-3, -18], [0, -15], [-4, -13], [-17, -13], [-17, 4], [-19, 8], [-22, 6]], '#d3c9b2', '#776e5d');
+    s += wall([[4, 3], [21, 3], [21, 8], [12, 8], [9, 11], [4, 8]], '#d3c9b2', '#776e5d');
+    for (let i = 0; i < 6; i++) { const x = (rnd() - 0.3) * 24, y = (rnd() - 0.5) * 20; s += `<polygon points="${P(blob(x, y, 2 + rnd() * 1.5, 5, rnd, 0.3))}" fill="#b0a68f" stroke="#6f6656" stroke-width="0.4"/>`; }
+    for (let i = 0; i < 5; i++) { const x = (rnd() - 0.5) * 30, y = (rnd() - 0.5) * 24; s += `<path d="M${x} ${y} l-1.2 -3 M${x} ${y} l0 -3.5 M${x} ${y} l1.2 -3" stroke="#56642c" stroke-width="0.8" fill="none"/>`; }
+    return s;
+  },
+  radio() {
+    return `<rect x="-17" y="-17" width="34" height="34" fill="rgba(20,18,10,0.45)" filter="url(#C-blur)" transform="translate(3,3)"/>
+      <rect x="-17" y="-17" width="34" height="34" fill="#b9b5aa" filter="url(#C-stone)" stroke="#77736a" stroke-width="1"/>
+      <path d="M-17 13 H17 V17 H-17 Z" fill="#a8402a"/>
+      <line x1="0" y1="0" x2="16" y2="11" stroke="rgba(0,0,0,0.35)" stroke-width="3" stroke-linecap="round"/>
+      <path d="M0 0 L-14 -14 M0 0 L14 -14 M0 0 L-14 11 M0 0 L14 11" stroke="#2e2d2a" stroke-width="0.6"/>
+      <circle cx="-14" cy="-14" r="1.2" fill="#555"/><circle cx="14" cy="-14" r="1.2" fill="#555"/><circle cx="-14" cy="11" r="1.2" fill="#555"/><circle cx="14" cy="11" r="1.2" fill="#555"/>
+      <polygon points="0,-5 4.3,2.5 -4.3,2.5" fill="#6d6b66" stroke="#2f2e2b" stroke-width="1"/>
+      <circle cx="9" cy="-7" r="4.5" fill="url(#C-dish)" stroke="#5a5852" stroke-width="0.8"/>`;
+  },
+  grid: { stroke: 'rgba(30,35,15,0.4)', width: 1 },
+};
+
+// ------------------------------------------------------------------ D · Ricognizione aerea
+const D = {
+  id: 'D', name: 'Ricognizione aerea',
+  desc: 'Come una foto satellitare ritoccata: terreno arido e desaturato, tracce di cingoli, massi spigolosi, cemento bruciato. Il più vicino al “sci-fi militare” realistico.',
+  defs: () => `${STONE_FILTER('D-stone')}
+    ${MOTTLE('D-dark', 0.025, 4, [0.27, 0.25, 0.19], 'R', 2.2)}
+    ${MOTTLE('D-light', 0.06, 12, [0.78, 0.74, 0.62], 'G', 1.6)}
+    <filter id="D-grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="8"/><feColorMatrix type="saturate" values="0"/></filter>
+    <filter id="D-blur"><feGaussianBlur stdDeviation="1.4"/></filter>
+    <radialGradient id="D-scorch"><stop offset="0" stop-color="rgba(25,22,18,0.75)"/><stop offset="1" stop-color="rgba(25,22,18,0)"/></radialGradient>`,
+  ground(cell) {
+    const tones = ['#8a8169', '#857c63', '#8f876f'];
+    let s = `<polygon points="${corners(0, 0, S)}" fill="${tones[Math.floor(hash(cell.c, cell.r, 3) * 3)]}"/>`;
+    if (cell.t === 'open' && hash(cell.c, cell.r, 9) < 0.5) {
+      const rnd = rng(cell.c * 23 + cell.r * 11);
+      for (let i = 0; i < 1 + Math.floor(rnd() * 3); i++) {
+        const x = (rnd() - 0.5) * 40, y = (rnd() - 0.5) * 32, b = blob(x, y, 2.5 + rnd() * 2.5, 7, rnd, 0.3);
+        s += `<path d="${smooth(b, 2.5, 2.5)}" fill="rgba(0,0,0,0.35)"/><path d="${smooth(b)}" fill="#5c5f3f"/>`;
+      }
+    }
+    return s;
+  },
+  overlay: () => {
+    const track = (dy) => `M${-W / 2} ${S * 2.6 + dy} C ${W * 2} ${S * 1.2 + dy}, ${W * 4} ${S * 4.4 + dy}, ${W * 7.5} ${S * 2.4 + dy}`;
+    return `${boardRect('filter="url(#D-dark)" opacity="0.6"')}${boardRect('filter="url(#D-light)" opacity="0.3"')}
+      <path d="${track(0)}" fill="none" stroke="rgba(55,48,36,0.35)" stroke-width="3" stroke-dasharray="1.5 1.5"/>
+      <path d="${track(9)}" fill="none" stroke="rgba(55,48,36,0.35)" stroke-width="3" stroke-dasharray="1.5 1.5"/>
+      ${boardRect('filter="url(#D-grain)" opacity="0.22" style="mix-blend-mode:multiply"')}`;
+  },
+  rock(cell) {
+    const rnd = rng(cell.c * 5 + cell.r * 37);
+    let s = '';
+    for (const [cx, cy, r] of [[-5, -2, 16], [13, 10, 8], [-16, 13, 5]]) {
+      const pts = blob(cx, cy, r, 7, rnd, 0.25);
+      s += `<polygon points="${P(pts, 5, 5)}" fill="rgba(0,0,0,0.5)" filter="url(#D-blur)"/>`;
+      s += `<polygon points="${P(pts)}" fill="#8f8a80" filter="url(#D-stone)"/>`;
+      // facce: luce da nord-ovest
+      const c = [cx - r * 0.15, cy - r * 0.1];
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i], q = pts[(i + 1) % pts.length];
+        const a = Math.atan2((p[1] + q[1]) / 2 - cy, (p[0] + q[0]) / 2 - cx);
+        const col = a < -0.6 && a > -2.8 ? '#c6c1b6' : a > 0 && a < 2.2 ? '#5b5750' : null;
+        if (col) s += `<polygon points="${P([c, p, q])}" fill="${col}" opacity="0.8"/>`;
+      }
+    }
+    return s;
+  },
+  ruins(cell) {
+    const rnd = rng(cell.c * 9 + cell.r * 2);
+    let s = `<polygon points="-22,-16 17,-18 21,-4 18,15 -6,17 -21,12" fill="#a19e96" filter="url(#D-stone)"/>`;
+    s += `<ellipse cx="4" cy="2" rx="16" ry="12" fill="url(#D-scorch)"/>`;
+    s += `<path d="M-14 -4 l7 3 l2 7 M6 -14 l-2 6 l5 3 M-2 9 l9 3" stroke="#4a4740" stroke-width="0.8" fill="none"/>`;
+    s += wall([[-22, -17], [-2, -17], [1, -14], [-3, -12], [-17, -12], [-17, 3], [-19, 7], [-22, 5]], '#bdbab2', '#5f5c55');
+    s += wall([[5, 4], [21, 4], [21, 9], [13, 9], [10, 12], [5, 9]], '#bdbab2', '#5f5c55');
+    s += `<path d="M1 -14 l3 -3 M0.5 -13 l4 -1 M10 11 l2 4" stroke="#7a4a2a" stroke-width="0.7"/>`;
+    for (let i = 0; i < 7; i++) { const x = (rnd() - 0.4) * 26, y = (rnd() - 0.5) * 22; s += `<polygon points="${P(blob(x, y, 1.6 + rnd() * 1.6, 5, rnd, 0.3))}" fill="#8d8a82"/>`; }
+    return s;
+  },
+  radio() {
+    return `<polygon points="-18,-14 16,-18 19,15 -15,18" fill="rgba(0,0,0,0.4)" filter="url(#D-blur)" transform="translate(3,3)"/>
+      <polygon points="-18,-14 16,-18 19,15 -15,18" fill="#a6a39b" filter="url(#D-stone)"/>
+      <path d="M-12 12 l5 -5 l5 5 M-4 12 l5 -5 l5 5" fill="none" stroke="#a8402a" stroke-width="2.2"/>
+      <line x1="0" y1="0" x2="20" y2="12" stroke="rgba(0,0,0,0.4)" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M0 0 L-15 -12 M0 0 L13 -15 M0 0 L-13 15 M0 0 L16 12" stroke="#33312d" stroke-width="0.6"/>
+      <rect x="-4" y="-4" width="8" height="8" fill="none" stroke="#2f2e2b" stroke-width="1.2"/>
+      <path d="M-4 -4 L4 4 M4 -4 L-4 4" stroke="#2f2e2b" stroke-width="0.7"/>
+      <circle cx="10" cy="-8" r="4" fill="#d6d3cb" stroke="#5a5852" stroke-width="0.8"/>`;
+  },
+  grid: { stroke: 'rgba(0,0,0,0.3)', width: 1 },
+};
+
+// ------------------------------------------------------------------ assemblaggio
+function token(x, y, owner) {
+  const fill = owner === 'blue' ? '#2f5878' : '#8c3a24';
+  return `<polygon points="${corners(x + 2, y + 3, S * 0.72)}" fill="rgba(0,0,0,0.45)"/>
+    <polygon points="${corners(x, y, S * 0.72)}" fill="${fill}" stroke="#151515" stroke-width="1.5"/>
+    <polygon points="${corners(x, y, S * 0.6)}" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="1"/>`;
+}
+
+function render(style, showTokens) {
+  const vbW = W * (COLS + 0.5) + PAD * 2, vbH = 1.5 * S * (ROWS - 1) + 2 * S + PAD * 2;
+  const clip = cells.map((c) => `<polygon points="${corners(c.x, c.y, S)}"/>`).join('');
+  let s = `<svg viewBox="${-W / 2 - PAD} ${-S - PAD} ${vbW} ${vbH}" xmlns="http://www.w3.org/2000/svg">
+    <defs><clipPath id="${style.id}-clip">${clip}</clipPath>${style.defs()}</defs>
+    <g clip-path="url(#${style.id}-clip)">`;
+  for (const c of cells) s += g(c.x, c.y, style.ground(c));
+  s += style.overlay();
+  for (const c of cells) {
+    if (c.t === 'rock') s += g(c.x, c.y, style.rock(c));
+    if (c.t === 'ruins') s += g(c.x, c.y, style.ruins(c));
+    if (c.t === 'radio') s += g(c.x, c.y, style.radio(c));
+  }
+  s += `</g>`;
+  for (const c of cells) s += `<polygon points="${corners(c.x, c.y, S)}" fill="none" stroke="${style.grid.stroke}" stroke-width="${style.grid.width}"/>`;
+  if (showTokens) for (const c of cells) { const o = TOKENS[`${c.c},${c.r}`]; if (o) s += token(c.x, c.y, o); }
+  return s + `</svg>`;
+}
+
+function draw() {
+  const showTokens = document.getElementById('tokens').checked;
+  document.getElementById('grid').innerHTML = [A, B, C, D].map((st) => `
+    <div class="card">
+      <h2><b>${st.id}</b>${st.name}</h2>
+      ${render(st, showTokens)}
+      <p>${st.desc}</p>
+      <div class="legend"><span>Rocce: riga 2 a sinistra, riga 3 a destra</span><span>Rovine: centro</span><span>Radio: in alto a destra</span></div>
+    </div>`).join('');
+}
+document.getElementById('tokens').addEventListener('change', draw);
+draw();
+</script>
+</body>
+</html>

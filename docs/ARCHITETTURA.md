@@ -6,7 +6,7 @@
 |---|---|
 | Pubblicato su web (GitHub Pages) | App statica senza backend: Vite produce `dist/`, che viene pubblicata con una GitHub Action |
 | Partita contro il computer | AI in TypeScript nel browser, che lavora solo sull'informazione visibile al Rosso |
-| Durata 10–20 minuti, regole in 2 minuti | 3 PC per turno, 12 unità per lato, tavoliere 9×10 |
+| Durata 10–20 minuti, regole in 2 minuti | 3 PC per turno, 12 unità per lato, tavoliere 15×10 |
 | Almeno una meccanica originale | Riflettore (fascio di luce mobile che rivela le unità, scelta provvisoria), economia a Punti Comando, Uplink con una conquista che richiede di sopravvivere un turno, Ologramma |
 | Qualità tecnica | Motore di gioco puro, deterministico e testato con Vitest, separato dalla UI |
 
@@ -26,7 +26,7 @@ src/
     types.ts          tipi: Coord, Unit, GameState, Action
     hex.ts            matematica esagonale (offset odd-r ↔ cube, vicini, distanza, linea)
     units.ts          tabella delle unità (forza, movimento, quantità, abilità)
-    map.ts            mappa: dimensioni, terreni, zone di schieramento
+    map.ts            mappa 15×10 a simmetria rotazionale: dimensioni, terreni, zone di schieramento
     rng.ts            PRNG con seed (mulberry32) per partite riproducibili
     setup.ts          creazione dello stato iniziale e schieramento automatico
     rules.ts          azioni legali, applyAction, combattimento, vittoria
@@ -37,7 +37,9 @@ src/
     (engine/rules.test.ts)     test del motore, comprese 50 partite AI contro AI
   ui/
     Board.tsx         tavoliere SVG, caselle, evidenziazioni
-    UnitToken.tsx     segnalino dell'unità (coperta / rivelata)
+    UnitToken.tsx     segnalino dell'unità (coperta / rivelata), 4 varianti grafiche
+    terrainArt.ts     terreno "pittorico": suolo, rocce, rovine, radio (SVG generato una volta)
+    icons.tsx         icone vettoriali delle unità ed emblemi di fazione
     SidePanel.tsx     HUD: turno, PC, unità selezionata, azioni, log
     MainMenu.tsx      menu iniziale
   App.tsx             orchestrazione: stato, input del giocatore, turno dell'AI
@@ -101,7 +103,7 @@ Si sviluppa per livelli, così da avere sempre qualcosa che funziona:
 
 - **App.tsx** ha in mano lo stato. Il giocatore seleziona un'unità, l'app calcola le azioni legali di quell'unità, le caselle vengono evidenziate e il click su una casella esegue l'azione.
 - **Turno dell'AI**: quando tocca al Rosso, un `useEffect` chiama l'AI e applica le sue azioni una alla volta, con 600 ms tra l'una e l'altra, così il giocatore vede cosa succede.
-- **Stile**: HUD militare-sci-fi. Fondo ardesia scuro, ciano per il Blu, arancio per il Rosso, font monospazio e griglia "olografica". Le unità coperte sono un esagono con trama a scanline, quelle rivelate hanno un'icona.
+- **Stile**: tavoliere 2D in stile pittorico, vista dall'alto: prato a chiazze, massi ombreggiati, rovine in mattoni. I segnalini sono stilizzati (esagono con icona), a colori pieni e senza bagliori. I provini delle scelte grafiche sono in `provini/`.
 - **Feedback**: animazioni di movimento, "flip" quando un'unità si rivela, effetti di combattimento e suoni radio (Web Audio, da fare).
 - **Debriefing finale**: si rivelano tutte le unità, si mostrano le statistiche e si riproduce la partita.
 

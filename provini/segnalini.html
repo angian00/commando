@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<title>Provini — Segnalini</title>
+<link rel="stylesheet" href="style.css" />
+<style>.card .strip { margin-top: 8px; }</style>
+</head>
+<body>
+<nav><a href="terreno.html">Terreno</a><a href="rovine.html">Rovine</a><a href="segnalini.html">Segnalini</a></nav>
+<h1>Provini · Segnalini</h1>
+<p class="sub">Terreno C con rovine R1. Stesse illustrazioni semi-realistiche delle unità, quattro supporti fisici diversi. In basso, nella mappa, il Blu è il giocatore: vede le proprie unità; quelle Rosse sono coperte tranne una.</p>
+<div class="grid" id="grid"></div>
+<script type="module">
+import { renderPatch, g } from './lib.js';
+import { SUPPORTS, TOKEN_DEFS } from './tokens.js';
+
+const VARIANTS = [
+  { id: 'T1', key: 'counter', name: 'Segnalino in cartone', desc: 'Il classico counter quadrato da wargame: faccia illustrata con nome, forza e movimento stampati; dorso con l\'insegna di fazione. Leggibilissimo, sapore “da scatola”.' },
+  { id: 'T2', key: 'miniature', name: 'Miniatura su basetta', desc: 'Figure dipinte su basetta con il bordo del colore di fazione. Le unità coperte sono sotto un telo mimetico legato: si vede la sagoma, non cosa c\'è sotto.' },
+  { id: 'T3', key: 'block', name: 'Blocchetto di legno', desc: 'Come nei wargame a blocchi: legno tinto della fazione, etichetta solo sul lato del proprietario. L\'informazione nascosta è “fisica”, coerente con la meccanica del gioco.' },
+  { id: 'T4', key: 'coin', name: 'Gettone coniato', desc: 'Medaglione in acciaio (Blu) od ottone (Rosso) con anello smaltato e unità in rilievo. Elegante, da “oggetto da collezione”.' },
+];
+
+const TERRAIN = { '1,1': 'rock', '3,1': 'ruins', '5,0': 'radio', '5,2': 'rock' };
+const PLACE = {
+  '1,3': ['commander', 'blue'], '2,2': ['titan', 'blue'], '3,3': ['trooper', 'blue'], '6,3': ['railgun', 'blue'],
+  '4,2': ['drone', 'blue'], '0,2': ['hacker', 'blue'], '5,3': ['mine', 'blue'], '6,2': ['hologram', 'blue'],
+  '1,0': [null, 'red'], '3,1': [null, 'red'], '6,0': [null, 'red'], '2,1': [null, 'red'], '4,0': ['titan', 'red'],
+};
+const STRIP = ['commander', 'titan', 'trooper', 'railgun', 'drone', 'hacker', 'mine', 'hologram', null];
+
+document.getElementById('grid').innerHTML = VARIANTS.map((v) => {
+  const draw = SUPPORTS[v.key];
+  const map = renderPatch({
+    id: v.id, cols: 7, rows: 4, terrain: TERRAIN, defs: TOKEN_DEFS,
+    extra: (c) => { const u = PLACE[`${c.c},${c.r}`]; return u ? draw(u[0], u[1], c.c * 7 + c.r) : ''; },
+  });
+  const strip = ['blue', 'red'].map((o) => renderPatch({
+    id: v.id + o, cols: 9, rows: 1, terrain: {}, defs: TOKEN_DEFS, pad: 2,
+    extra: (c) => draw(STRIP[c.c], o, c.c),
+  })).join('');
+  return `<div class="card"><h2><b>${v.id}</b>${v.name}</h2>${map}<div class="strip">${strip}</div><p>${v.desc}</p></div>`;
+}).join('');
+</script>
+</body>
+</html>

@@ -15,7 +15,7 @@ export interface UnitDef {
 export const UNIT_DEFS: Record<UnitType, UnitDef> = {
   commander: { name: 'Comandante', glyph: '★', strength: 3, move: 1, count: 1, canAttack: true, ability: 'Se viene distrutto, perdi.' },
   titan: { name: 'Titano', glyph: '⬢', strength: 6, move: 1, count: 1, canAttack: true, ability: "È l'unità più forte." },
-  trooper: { name: 'Esotruppa', glyph: '▲', strength: 4, move: 2, count: 2, canAttack: true, ability: '—' },
+  trooper: { name: 'Esotruppa', glyph: '▲', strength: 4, move: 2, count: 2, canAttack: true, ability: 'Fanteria d’assalto in esoscheletro: veloce e robusta.' },
   railgun: { name: 'Railgun', glyph: '⌖', strength: 2, move: 1, count: 1, canAttack: true, ability: 'Tiro a distanza 2–3 in linea retta (forza 5).' },
   drone: { name: 'Drone', glyph: '◈', strength: 1, move: 3, count: 2, canAttack: true, ability: 'Scansione: rivela i nemici adiacenti.' },
   hacker: { name: 'Hacker', glyph: '⌁', strength: 2, move: 2, count: 1, canAttack: true, ability: 'Disinnesca le Mine. Conquista la Radio all’istante.' },

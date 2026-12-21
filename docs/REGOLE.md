@@ -19,7 +19,7 @@ Perdi anche se, nel tuo turno, non hai più nessuna azione possibile.
 
 ## 2. Il tavoliere
 
-- Il tavoliere è esagonale, 9 × 10 caselle. Ogni giocatore schiera le unità nelle **3 file più vicine** a sé.
+- Il tavoliere è esagonale, 15 × 10 caselle. Ogni giocatore schiera le unità nelle **3 file più vicine** a sé.
 - **Rocce**: nessuno può entrarci.
 - **Rovine**: ci si può entrare, ma bloccano la linea di tiro del Railgun.
 - La tua **Radio** sta nella tua ultima fila. È visibile a tutti, non si muove e non può essere distrutta. Le tue unità non possono entrarci.

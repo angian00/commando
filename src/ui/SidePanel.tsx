@@ -1,5 +1,6 @@
 import type { GameState, Unit } from '../engine/types';
 import { UNIT_DEFS, COMMAND_POINTS } from '../engine/units';
+import { UnitIcon } from './icons';
 
 interface Props {
   game: GameState;
@@ -43,8 +44,16 @@ export function SidePanel({ game, selected, myTurn, onEndTurn, onScan, onNewGame
       <section className="unit-info">
         {def && selected ? (
           <>
-            <h3>{def.glyph} {def.name}</h3>
-            <p>Forza {def.strength ?? '—'} · Movimento {def.move}</p>
+            <div className="unit-head">
+              <svg className="portrait" viewBox="-13 -13 26 26">
+                <UnitIcon type={selected.type} />
+              </svg>
+              <div>
+                <h3>{def.name}</h3>
+                <div className="stat"><span>FORZA</span><b>{def.strength ?? '—'}</b></div>
+                <div className="stat"><span>MOVIMENTO</span><b>{def.move}</b></div>
+              </div>
+            </div>
             <p className="ability">{def.ability}</p>
             {selected.type === 'drone' && myTurn && !selected.acted && (
               <button className="btn" onClick={onScan}>◈ Scansione (1 PC)</button>
